@@ -6,13 +6,16 @@ import { createDb, type Database } from "./db/client";
 import { cartItems, cartPreviews, cartCheckouts, procurementOrders, procurementItems, procurementBills, productPricing, user, warehouseLocations, marketingCoupons, purchaseCouponRedemptions } from "./db/schema";
 import { previewCart, checkoutCart, readCartCheckout } from "./cart-checkout";
 import { addManualCart, checkoutManualCart } from "./manual-cart";
+import { customerPurchase, remotePurchaseView } from "./purchase";
+import { readOrderAttachment } from "./purchase-attachments";
+import { imageKey, uploadClientImage } from "./client-images";
 import { countCart } from "./shopping";
 import { saveExchangeRate } from "./exchange-rates";
 import { saveProductPolicy } from "./product-billing";
 vi.mock("cloudflare:workers", () => ({ env: {} }));
 vi.mock("cloudflare:sockets", () => ({ connect: vi.fn() }));
 
-let mf: Miniflare, db: Database, actor: { id: string; email: string };
+let mf: Miniflare, db: Database, bucket: R2Bucket, actor: { id: string; email: string };
 const money = (amount: number) => ({ currency: "CNY", amount });
 const selection = (row: { id: string; type: "standard" | "manual"; version: number }) => ({ id: row.id, type: row.type, version: row.version });
 function remote(stock = 999) {
@@ -43,9 +46,14 @@ async function manual(id = crypto.randomUUID()) {
   return selection(await addManualCart(db, actor.id, form));
 }
 const request = (previewId: string) => ({ id: crypto.randomUUID(), previewId, confirm: true });
+const photoBytes = new Uint8Array(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j6V0AAAAASUVORK5CYII=", "base64"));
+const uploadPhoto = (ownerId = actor.id) => uploadClientImage(bucket, ownerId, new File([photoBytes], "remark.png", { type: "image/png" }), true);
+const remarkFor = (item: ReturnType<typeof selection>, remark: string, attachmentUploadIds: string[] = []) =>
+  ({ id: item.id, type: item.type, remark, attachmentUploadIds });
 const orders = () => db.select().from(procurementOrders).where(eq(procurementOrders.customerId, actor.id));
 beforeAll(async () => {
-  mf = new Miniflare(convertV4MiniflareOptions({ workers: [{ name: "cart-checkout", modules: true, script: "export default {fetch(){return new Response('test')}}", d1Databases: ["DB"] }] }));
+  mf = new Miniflare(convertV4MiniflareOptions({ workers: [{ name: "cart-checkout", modules: true, script: "export default {fetch(){return new Response('test')}}", d1Databases: ["DB"], r2Buckets: ["PHOTOS"] }] }));
+  bucket = await mf.getR2Bucket("PHOTOS") as unknown as R2Bucket;
   const binding = await mf.getD1Database("DB");
   for (const file of readdirSync("drizzle").filter(f => f.endsWith(".sql")).sort()) await binding.batch(readFileSync(`drizzle/${file}`, "utf8").split(";").map(s => s.replaceAll("--> statement-breakpoint", "").trim()).filter(Boolean).map(s => binding.prepare(s)));
   db = createDb(binding as unknown as D1Database);
@@ -74,6 +82,10 @@ describe("unified cart checkout", () => {
     expect(await orders()).toHaveLength(0);
     const input = request(preview.id), result = await checkoutCart(db, actor, input);
     expect(result.orders).toHaveLength(4);
+    for (const order of result.orders.filter(order => order.type === "standard")) {
+      const purchase = await customerPurchase(db, actor.id, order.id);
+      expect(purchase.items.every(item => item.remark === "" && item.attachments.length === 0)).toBe(true);
+    }
     expect((await orders()).map(o => o.orderType).filter(t => t === "manual")).toHaveLength(1);
     const bills = await db.select().from(procurementBills).where(eq(procurementBills.customerId, actor.id));
     expect(bills.every(b => b.status === "issued" && b.paidCents === 0)).toBe(true);
@@ -83,6 +95,100 @@ describe("unified cart checkout", () => {
     expect(await checkoutCart(db, actor, input)).toEqual(result);
     expect(await readCartCheckout(db, actor.id, input.id)).toEqual(result);
     await expect(readCartCheckout(db, "other", input.id)).rejects.toMatchObject({ status: 404 });
+  });
+  it("stores remarks and private photos on the matching items across two shops and replays the original checkout", async () => {
+    remote();
+    const items = [await standard("a:1"), await standard("a:2"), await standard("b:1")];
+    const photos = await Promise.all(items.map(() => uploadPhoto()));
+    const notes = ["Check the stitching", "Check the size", "Leave the tags on"];
+    const preview = await previewCart(db, "test", actor.id, { items });
+    const remarks = items.map((item, index) => remarkFor(item, notes[index], [photos[index].id]));
+    const input = { ...request(preview.id), remarks: [...remarks].reverse() };
+    const results = await Promise.all([checkoutCart(db, actor, input, bucket), checkoutCart(db, actor, input, bucket)]);
+    const [result] = results;
+    expect(results[1]).toEqual(result);
+    expect(result.orders).toHaveLength(2);
+    await bucket.delete(photos.map(photo => imageKey(actor.id, photo.id)));
+    await db.update(cartPreviews).set({ expiresAt: 1 }).where(eq(cartPreviews.id, preview.id));
+    expect(await checkoutCart(db, actor, input, bucket)).toEqual(result);
+    expect(await checkoutCart(db, actor, { ...input, remarks: [remarkFor(items[0], "Changed")] }, bucket)).toEqual(result);
+    expect(await orders()).toHaveLength(2);
+
+    for (const order of result.orders) {
+      const group = preview.groups.find(group => group.key === order.key)!;
+      const detail = await customerPurchase(db, actor.id, order.id);
+      expect(detail.attachments).toEqual([]);
+      expect(detail.items).toHaveLength(group.items.length);
+      for (const [position, item] of detail.items.entries()) {
+        const expected = remarks.find(remark => remark.id === group.items[position].id)!;
+        expect(item.remark).toBe(expected.remark);
+        expect(item.attachments).toMatchObject([{ filename: expected.attachmentUploadIds[0] }]);
+        const response = await readOrderAttachment(db, bucket, order.id, item.attachments[0].id, actor.id);
+        expect(new Uint8Array(await response.arrayBuffer())).toEqual(photoBytes);
+      }
+      expect((await bucket.list({ prefix: `purchase-attachments/${order.id}/` })).objects).toHaveLength(group.items.length);
+    }
+  });
+  it("enforces the 20-image limit per shop order", async () => {
+    remote();
+    const firstShop = await Promise.all(Array.from({ length: 5 }, (_, index) => standard(`a:${index}`)));
+    const secondShop = await standard("b:1");
+    const photos = await Promise.all(Array.from({ length: 21 }, () => uploadPhoto()));
+    const remarks = firstShop.slice(0, 4).map((item, index) => remarkFor(item, "", photos.slice(index * 5, index * 5 + 5).map(photo => photo.id)));
+    const preview = await previewCart(db, "test", actor.id, { items: [...firstShop, secondShop] });
+    const input = request(preview.id);
+    const lastPhoto = [photos[20].id];
+    await expect(checkoutCart(db, actor, { ...input, remarks: [...remarks, remarkFor(firstShop[4], "", lastPhoto)] }, bucket))
+      .rejects.toMatchObject({ code: "VALIDATION_ERROR", message: "Maximum 20 attachments per order." });
+    expect(await orders()).toHaveLength(0);
+    const result = await checkoutCart(db, actor, { ...input, remarks: [...remarks, remarkFor(secondShop, "", lastPhoto)] }, bucket);
+    const counts = await Promise.all(result.orders.map(async order => {
+      const detail = await customerPurchase(db, actor.id, order.id);
+      return detail.items.flatMap(item => item.attachments).length;
+    }));
+    expect(counts.sort((a, b) => a - b)).toEqual([1, 20]);
+  });
+  it("rejects unselected and duplicate remark entries and preserves manual snapshot remarks", async () => {
+    remote();
+    const id = crypto.randomUUID();
+    const items = [await standard("a:1", "1688", id), await manual(id)];
+    const unselected = await standard("a:2");
+    const preview = await previewCart(db, "test", actor.id, { items });
+    const input = request(preview.id);
+    const standardNote = remarkFor(items[0], "Standard note");
+    for (const remarks of [[remarkFor(unselected, "Unselected")], [standardNote, standardNote], [remarkFor(items[1], "Override")]]) {
+      await expect(checkoutCart(db, actor, { ...input, remarks })).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+    }
+    expect(await orders()).toHaveLength(0);
+    const result = await checkoutCart(db, actor, { ...input, remarks: [standardNote] });
+    const manualOrder = result.orders.find(order => order.type === "manual")!;
+    expect((await remotePurchaseView(db, manualOrder.id))?.manual).toMatchObject({
+      remark: "manual note", items: [{ remark: "SKU note" }],
+    });
+    const standardOrder = result.orders.find(order => order.type === "standard")!;
+    expect((await customerPurchase(db, actor.id, standardOrder.id)).items[0].remark).toBe("Standard note");
+  });
+  it("rejects foreign and expired uploads and discards copies prepared for earlier groups", async () => {
+    remote();
+    const first = await standard("a:1", "1688", "00000000-0000-4000-8000-000000000001");
+    const second = await standard("b:1", "1688", "00000000-0000-4000-8000-000000000002");
+    const photo = await uploadPhoto();
+    const foreign = await uploadPhoto("someone-else");
+    const expired = photo.id.replace(/^tmp_\d{8}/, "tmp_20000101");
+    await bucket.put(imageKey(actor.id, expired), photoBytes, {
+      httpMetadata: { contentType: "image/png" }, customMetadata: { ownerId: actor.id },
+    });
+    const preview = await previewCart(db, "test", actor.id, { items: [first, second] });
+    const input = request(preview.id);
+    const countCopies = async () => (await bucket.list({ prefix: "purchase-attachments/" })).objects.length;
+    const before = await countCopies();
+    for (const uploadId of [foreign.id, expired]) {
+      const remarks = [remarkFor(first, "", [photo.id]), remarkFor(second, "", [uploadId])];
+      await expect(checkoutCart(db, actor, { ...input, remarks }, bucket)).rejects.toMatchObject({ status: 404 });
+      expect(await countCopies()).toBe(before);
+    }
+    expect(await orders()).toHaveLength(0);
+    expect(await countCart(db, actor.id)).toEqual({ total: 2, totalQuantity: 4 });
   });
   it("supports 50 SKUs from one shop in one quote and order, rejecting 51", async () => {
     const calls = remote();
@@ -170,17 +276,23 @@ describe("unified cart checkout", () => {
     expect(results.filter(r => r.status === "fulfilled")).toHaveLength(1);
     expect(await orders()).toHaveLength(2);
   });
-  it("rolls back every order, bill and cart change on failure and retries the same request", async () => {
+  it("rolls back orders, bills, cart changes and attachment copies on failure and retries the same request", async () => {
     remote(); const items = [await standard(), await manual()];
-    const preview = await previewCart(db, "test", actor.id, { items }), input = request(preview.id);
+    const preview = await previewCart(db, "test", actor.id, { items });
+    const photo = await uploadPhoto();
+    const input = { ...request(preview.id), remarks: [remarkFor(items[0], "Photo note", [photo.id])] };
+    const countCopies = async () => (await bucket.list({ prefix: "purchase-attachments/" })).objects.length;
+    const before = await countCopies();
     await db.run(sql`CREATE TRIGGER fail_cart_manual BEFORE INSERT ON procurement_orders WHEN NEW.order_type='manual' BEGIN SELECT RAISE(ABORT,'simulated write failure'); END`);
-    try { await expect(checkoutCart(db, actor, input)).rejects.toThrow(); }
+    try { await expect(checkoutCart(db, actor, input, bucket)).rejects.toThrow(); }
     finally { await db.run(sql`DROP TRIGGER fail_cart_manual`); }
     expect(await orders()).toHaveLength(0);
     expect(await db.select().from(procurementBills).where(eq(procurementBills.customerId, actor.id))).toHaveLength(0);
     expect(await db.select().from(cartCheckouts).where(eq(cartCheckouts.id, input.id))).toHaveLength(0);
     expect(await countCart(db, actor.id)).toEqual({ total: 2, totalQuantity: 5 });
-    expect((await checkoutCart(db, actor, input)).orders).toHaveLength(2);
+    expect(await countCopies()).toBe(before);
+    expect((await checkoutCart(db, actor, input, bucket)).orders).toHaveLength(2);
+    expect(await countCopies()).toBe(before + 1);
   });
   it("does not consume stale manual entries already submitted through the legacy endpoint", async () => {
     const item = await manual(), preview = await previewCart(db, "", actor.id, { items: [item] });

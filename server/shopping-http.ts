@@ -21,7 +21,11 @@ shoppingClient.use("*", async (c, next) => {
   if (!/^\/api\/(cart(?:\/|$)|favorites(?:\/|$)|shop-subscriptions(?:\/|$)|browsing-history(?:\/|$)|products\/(seller\/search|search-by-image)$)/.test(c.req.path)) return next();
   if (c.req.method !== "GET" && c.req.method !== "DELETE" && !allowQuoteAttempt(`shopping:${c.get("user").id}`, 20, 60000))
     throw new AppError("RATE_LIMITED", "Too many shopping requests. Try again shortly.", 429);
-  await bodyLimit({ maxSize: c.req.path.endsWith("/search-by-image") ? 4_200_000 : c.req.path.startsWith("/api/cart/manual-items") ? 262_144 : 16_384, onError: () => { throw new AppError("PAYLOAD_TOO_LARGE", "Request body is too large.", 413); } })(c, next);
+  // Checkout accepts up to 50 remarks of 1,000 characters (up to six bytes per JSON escape) plus upload IDs.
+  const maxSize = c.req.path.endsWith("/search-by-image") ? 4_200_000
+    : c.req.path === "/api/cart/checkout" ? 327_680
+    : c.req.path.startsWith("/api/cart/manual-items") ? 262_144 : 16_384;
+  await bodyLimit({ maxSize, onError: () => { throw new AppError("PAYLOAD_TOO_LARGE", "Request body is too large.", 413); } })(c, next);
 });
 const token = (c: import("hono").Context<AppEnv>) => purchaseToken(c.get("db"), c.env.HIOBUY_API_TOKEN);
 const ok = (c: import("hono").Context<AppEnv>, data: unknown) => c.json({ data, requestId: c.get("requestId") });
@@ -39,7 +43,7 @@ shoppingClient.post("/cart/items", async c => ok(c, await addCartItem(c.get("db"
 shoppingClient.patch("/cart/items/:id", async c => ok(c, await updateCartItem(c.get("db"), await token(c), c.get("user").id, c.req.param("id"), await c.req.json())));
 shoppingClient.delete("/cart/items/:id", async c => ok(c, await removeShopping(c.get("db"), c.get("user").id, "cart", c.req.param("id"))));
 shoppingClient.post("/cart/preview", async c => ok(c, await previewCart(c.get("db"), () => token(c), c.get("user").id, await c.req.json())));
-shoppingClient.post("/cart/checkout", async c => ok(c, await checkoutCart(c.get("db"), c.get("user"), await c.req.json())));
+shoppingClient.post("/cart/checkout", async c => ok(c, await checkoutCart(c.get("db"), c.get("user"), await c.req.json(), c.env.PHOTOS)));
 shoppingClient.get("/cart/checkouts/:id", async c => ok(c, await readCartCheckout(c.get("db"), c.get("user").id, c.req.param("id"))));
 shoppingClient.get("/favorites", async c => ok(c, await listShopping(c.get("db"), c.get("user").id, "favorites", c.req.query())));
 shoppingClient.post("/favorites", async c => ok(c, await addFavorite(c.get("db"), await token(c), c.get("user").id, await c.req.json())));

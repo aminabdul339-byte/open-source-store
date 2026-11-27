@@ -142,7 +142,7 @@ export async function preparePurchaseCreation(db: Database, actor: Actor, custom
       db.insert(procurementRemote).values({orderId:input.id,quoteId:q.id,channel:q.channel,costCnyCents:q.costCnyCents,updatedAt:now}),
       db.insert(procurementBills).values({id:billId,orderId:input.id,customerId,status:"issued",currency:pricing.currency,goodsCents:pricing.goodsCents,serviceCents:pricing.serviceCents,shippingCents:pricing.shippingCents,totalCents:pricing.totalCents,discountCents:pricing.discountCents??0,snapshot:JSON.stringify(pricing),requestHash:q.id,createdBy:actor.id,createdAt:now}),
       db.insert(purchaseOrderDetails).values({orderId:input.id,remark:input.remark,requestHash}),
-      ...(attachments.length?[db.insert(purchaseOrderAttachments).values(attachments)]:[]),
+      ...chunks(attachments, 12).map(rows => db.insert(purchaseOrderAttachments).values(rows)),
       ...(pricing.coupon?[reservePurchaseCoupon(db,input.id,billId,pricing,now)]:[]),
       db.insert(auditLogs).values(audit(actor,"request",input.id)),
   ] as const;
