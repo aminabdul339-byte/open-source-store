@@ -1,3 +1,4 @@
+import type { CartCheckoutRemark } from "@/domain/shopping";
 import { localizedText } from "./localized-text";
 import type {
   ProcurementCheckout,
@@ -682,11 +683,16 @@ export function previewProcurementCart(items: ProcurementCartSelection[]) {
   return postData<ProcurementPurchaseQuote>("cart/preview", { items });
 }
 
-export function checkoutProcurementCart(id: string, previewId: string) {
+export function checkoutProcurementCart(
+  id: string,
+  previewId: string,
+  remarks?: CartCheckoutRemark[],
+) {
   return postData<ProcurementCartCheckout>("cart/checkout", {
     id,
     previewId,
     confirm: true,
+    remarks,
   });
 }
 

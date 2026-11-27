@@ -1,3 +1,4 @@
+import type { CartCheckoutRemark } from "@/domain/shopping";
 import { parseGoodsExternalUrl, slugifyProductTitleForPath } from "@/lib/utils";
 import { localizedText } from "./localized-text";
 import type {
@@ -159,6 +160,37 @@ export function purchaseQuoteLines(quote: ProcurementPurchaseQuote) {
   return quote.lines ?? [];
 }
 
+function checkoutRemarkOptions(note?: CheckoutRemark) {
+  const remark = note?.remarkText.trim().slice(0, 1000) ?? "";
+  const attachmentUploadIds = (note?.remarkImageIds ?? [])
+    .filter((id) => remarkUploadId.test(id))
+    .slice(0, 5);
+  return remark || attachmentUploadIds.length
+    ? { remark, attachmentUploadIds }
+    : undefined;
+}
+
+export function cartCheckoutRemarks(draft: QuotedCheckoutDraft) {
+  const items: CartCheckoutRemark[] = [];
+  let start = 0;
+  for (const group of draft.quote.groups ?? []) {
+    const offset = start;
+    start += group.quote.lines?.length ?? 0;
+    if (group.type === "manual") continue;
+
+    // Standard quote lines and preview selections have the same order.
+    let images = 0;
+    for (const [index, item] of group.items.entries()) {
+      const options = checkoutRemarkOptions(draft.remarks?.[offset + index]);
+      if (!options) continue;
+      images += options.attachmentUploadIds.length;
+      if (images > 20) return { error: "too-many-images" as const };
+      items.push({ id: item.id, type: "standard", ...options });
+    }
+  }
+  return { items };
+}
+
 export function purchaseOrderRemarkItems(draft: QuotedCheckoutDraft) {
   const items: {
     productId: string;
@@ -171,21 +203,14 @@ export function purchaseOrderRemarkItems(draft: QuotedCheckoutDraft) {
   for (const [index, line] of purchaseQuoteLines(draft.quote).entries()) {
     const item = checkoutItemForLine(stored, line, index);
     if (!item?.productId) continue;
-    const note = draft.remarks?.[index];
-    const remark = note?.remarkText.trim().slice(0, 1000) ?? "";
-    const attachmentUploadIds: string[] = [];
-    for (const id of note?.remarkImageIds ?? []) {
-      if (!remarkUploadId.test(id) || attachmentUploadIds.length >= 5) continue;
-      if (images >= 20) return { error: "too-many-images" as const };
-      attachmentUploadIds.push(id);
-      images += 1;
-    }
-    if (!remark && !attachmentUploadIds.length) continue;
+    const options = checkoutRemarkOptions(draft.remarks?.[index]);
+    if (!options) continue;
+    images += options.attachmentUploadIds.length;
+    if (images > 20) return { error: "too-many-images" as const };
     items.push({
       productId: item.productId,
       skuId: item.skuId,
-      remark,
-      attachmentUploadIds,
+      ...options,
     });
   }
   return { items };
