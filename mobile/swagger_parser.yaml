@@ -1,0 +1,11 @@
+swagger_parser:
+  schema_path: build/openapi.generation.json
+  output_directory: lib/gen
+  generation:
+    root_api_class_name: Api
+    http_client: retrofit
+    serializer: freezed
+    response_mode: first_success
+    unknown_enum_values: preserve
+    generate_docs: false
+    page_width: 80

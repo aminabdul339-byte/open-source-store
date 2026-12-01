@@ -8,6 +8,7 @@ export const clientAuthPlugins = () => [bearer({ requireSignature: true }), open
 export async function requireCustomerSession<T extends { user: { id: string; memberCode?: string | null; status?: string | null } }>(auth: { api: { getSession: (input: { headers: Headers }) => Promise<T | null> } }, headers: Headers): Promise<T> {
   const session = await auth.api.getSession({ headers });
   if (!session?.user.memberCode) throw new AppError("UNAUTHENTICATED", "Please sign in.", 401);
+  if (session.user.status === "closed") throw new AppError("ACCOUNT_CLOSED", "This account has been closed", 403);
   if (session.user.status !== "active") throw new AppError("FORBIDDEN", "This account is not active.", 403);
   return session;
 }

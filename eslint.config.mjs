@@ -18,6 +18,7 @@ const eslintConfig = defineConfig([
     ".vinext/**",
     "coverage/**",
     "dist-api/**",
+    "mobile/**",
     "server/**",
     "src/admin/**",
     "src/domain/**",

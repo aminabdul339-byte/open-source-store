@@ -19,6 +19,27 @@ const packageProps = {
   exception: nullable(object({ ...fields("id type description message"), actions: array(object(fields("code label"))) })),
   vasRequests: array(object({ ...fields("id name code status paymentState"), estimatedFen: int, finalFen: nullable(int), note: nullable(str), createdAt: date, completedAt: nullable(date) }, ["id", "name", "code", "status", "paymentState", "estimatedFen", "finalFen"])), timeline,
 };
+const shipmentPackageProps = { ...fields("id publicId"), ...fields("domesticTrackingNumber courier", nullable(str)), ...dimensions, cargoAttributes: array(str) };
+const shipmentPackageRequired = ["id", "publicId", "domesticTrackingNumber", "courier", "weightGrams", "lengthMm", "widthMm", "heightMm", "cargoAttributes"];
+const shipment = object({
+    ...fields("id publicId status"), displayStatus: ref("DisplayStatus"), createdAt: date, trackingNumber: nullable(str), canCancel: bool,
+    packingInstruction: nullable(str), packingNote: nullable(str), packageCount: int,
+    packages: array(object(shipmentPackageProps, shipmentPackageRequired)),
+    destination: nullable(object({ ...fields("name phone countryCode state city postalCode addressLine1"), countryName: { type: "string", readOnly: true, description: "国家英文显示名称，由运单地址快照的 countryCode 解析；无法解析时返回原编码。", examples: ["United States"] }, addressLine2: nullable(str) }, ["name", "phone", "countryCode", "countryName", "state", "city", "postalCode", "addressLine1"])),
+    shippingMethod: nullable(object({ ...fields("routeCode routeName currency description"), ...fields("estimatedDaysMin estimatedDaysMax estimatedMinFen estimatedMaxFen", int) })),
+    ...fields("finalWeightGrams finalLengthMm finalWidthMm finalHeightMm finalVolumetricWeightGrams", nullable(int)),
+    charges: array(object({ ...fields("id type name currency status"), amountFen: int })), amountFen: int, photos: array(ref("Photo")), timeline,
+    cartons: array(object({ ...fields("id code status"), ...dimensions, trackingNumber: nullable(str), packages: array(object({ ...fields("id publicId"), trackingNumber: nullable(str) })) }, ["id", "code", "status", "weightGrams", "lengthMm", "widthMm", "heightMm", "trackingNumber", "packages"])),
+  }, ["id", "publicId", "status", "displayStatus", "createdAt", "canCancel", "packageCount", "packages", "amountFen", "photos", "cartons"]);
+const shipmentDetailPackageProps = {
+    packageStatus: str, receivedAt: nullable(date), goodsItems: packageProps.goodsItems,
+    photos: array(ref("WarehousePackagePhoto")),
+    itemSource: { enum: ["purchase", "fulfillment", "prealert", null] },
+    items: array(object({
+      ...fields("itemId orderId orderNumber sku variantLabel imageUrl currency", nullable(str)),
+      name: str, quantity: nullable(int), receivedQuantity: nullable(int), unitPriceCents: nullable(int),
+    })),
+};
 export const responseSchemas: Record<string, Schema> = {
   Ok: object({ ok: bool }),
   Error: object({ error: object({ code: str, message: str, details: {} }, ["code", "message"]), requestId: str }),
@@ -34,28 +55,13 @@ export const responseSchemas: Record<string, Schema> = {
   Claim: object({ ...fields("id domesticTrackingNumber courier"), receivedAt: date, ...fields("weightGrams lengthMm widthMm heightMm", int), photos: array(ref("Photo")) }),
   Address: object({ ...fields("id name firstName lastName phoneCode phone countryCode state city postalCode addressLine1"), countryName: { type: "string", readOnly: true, description: "国家英文显示名称，由 countryCode 解析；无法解析时返回原编码。", examples: ["United States"] }, ...fields("email company regionCode district addressLine2", nullable(str)), isDefault: bool }),
   Country: object(fields("code name")),
+  Destination: object({ ...fields("code name dial"), regions: array(object(fields("code name"))) }),
   RouteQuote: object({ referencePrice: object({currency:{const:"CNY"},amountCents:int,displayOnly:{const:true}}), ...fields("routeCode routeName description currency taxNote restrictions"), ...fields("estimatedMinFen estimatedMaxFen daysMin daysMax", int), supportsTracking: bool, doorToDoor: bool, cargoCapabilities: array(str) }, ["routeCode", "routeName", "currency", "estimatedMinFen", "estimatedMaxFen"]),
   QuoteResult: object({ quoteId: str, expiresAt: date, estimatedWeightGrams: int, estimated: bool, routes: array(ref("RouteQuote")), failure: nullable(object({ ...fields("message detail"), packages: array(object({ publicId: str, cargo: array(str) })) })), address: ref("Address") }, ["routes", "failure"]),
-  Shipment: object({
-    ...fields("id publicId status"), displayStatus: ref("DisplayStatus"), createdAt: date, trackingNumber: nullable(str), canCancel: bool,
-    packingInstruction: nullable(str), packingNote: nullable(str), packageCount: int,
-    packages: array(object({ ...fields("id publicId"), ...fields("domesticTrackingNumber courier", nullable(str)), ...dimensions, cargoAttributes: array(str) }, ["id", "publicId", "domesticTrackingNumber", "courier", "weightGrams", "lengthMm", "widthMm", "heightMm", "cargoAttributes"])),
-    destination: nullable(object({ ...fields("name phone countryCode state city postalCode addressLine1"), countryName: { type: "string", readOnly: true, description: "国家英文显示名称，由运单地址快照的 countryCode 解析；无法解析时返回原编码。", examples: ["United States"] }, addressLine2: nullable(str) }, ["name", "phone", "countryCode", "countryName", "state", "city", "postalCode", "addressLine1"])),
-    shippingMethod: nullable(object({ ...fields("routeCode routeName currency description"), ...fields("estimatedDaysMin estimatedDaysMax estimatedMinFen estimatedMaxFen", int) })),
-    ...fields("finalWeightGrams finalLengthMm finalWidthMm finalHeightMm finalVolumetricWeightGrams", nullable(int)),
-    charges: array(object({ ...fields("id type name currency status"), amountFen: int })), amountFen: int, photos: array(ref("Photo")), timeline,
-    cartons: array(object({ ...fields("id code status"), ...dimensions, trackingNumber: nullable(str), packages: array(object({ ...fields("id publicId"), trackingNumber: nullable(str) })) }, ["id", "code", "status", "weightGrams", "lengthMm", "widthMm", "heightMm", "trackingNumber", "packages"])),
-  }, ["id", "publicId", "status", "displayStatus", "createdAt", "canCancel", "packageCount", "packages", "amountFen", "photos", "cartons"]),
+  Shipment: shipment,
   ShipmentPage: page(ref("Shipment")),
-  ShipmentDetail: { allOf: [ref("Shipment"), object({ packages: array(object({
-    packageStatus: str, receivedAt: nullable(date), goodsItems: packageProps.goodsItems,
-    photos: array(ref("WarehousePackagePhoto")),
-    itemSource: { enum: ["purchase", "fulfillment", "prealert", null] },
-    items: array(object({
-      ...fields("itemId orderId orderNumber sku variantLabel imageUrl currency", nullable(str)),
-      name: str, quantity: nullable(int), receivedQuantity: nullable(int), unitPriceCents: nullable(int),
-    })),
-  })) })] },
+  // One flat schema (no allOf): generators drop the base fields of an allOf merge.
+  ShipmentDetail: { ...shipment, properties: { ...(shipment.properties as Record<string, Schema>), packages: array(object({ ...shipmentPackageProps, ...shipmentDetailPackageProps }, [...shipmentPackageRequired, ...Object.keys(shipmentDetailPackageProps)])) } },
   Checkout: object({ ...fields("id status currency"), ...fields("totalFen walletBalanceFen amountNeededFen", int), createdAt: date, expiresAt: date, paidAt: nullable(date), items: array(object({ ...fields("id label"), amountFen: int })) }),
   Wallet: object({ balanceFen: int, currency: str, lowBalance: bool }),
   WalletTransaction: object({ ...fields("id type currency description"), ...fields("amountFen balanceBefore balanceAfter", int), ...fields("referenceType referenceId", nullable(str)), createdAt: date }),
@@ -75,7 +81,7 @@ export const responseSchemas: Record<string, Schema> = {
   PaymentOptions: object({ currency: str, stripe: bool, publishableKey: nullable(str), cardTopup: bool, bank: bool, bankAccounts: array(ref("BankAccount")), bankDetails: nullable(ref("BankAccount")), minTopupFen: int, maxTopupFen: int }),
   TransferCreated: object(fields("id publicId status")),
   BankTransfer: object({ ...fields("id publicId status currency reference transferDate proofNote"), amountFen: int, hasProof: bool, bankAccountLabel: nullable(str), userId: str, reviewedBy: nullable(str), createdAt: date, reviewedAt: nullable(date), reviewNote: nullable(str) }, ["id", "publicId", "status", "amountFen"]),
-  BankTransferPage: { allOf: [page(ref("BankTransfer")), object({ counts: object(fields("pending approved rejected", int)) })] },
+  BankTransferPage: object({ items: array(ref("BankTransfer")), page: int, pageSize: int, total: int, counts: object(fields("pending approved rejected", int)) }),
   Locale: object({ defaultLocale: str, currency: str, languages: array(object(fields("code nativeName englishName"))) }),
   Security: object({ google: object({ enabled: bool }), turnstile: object({ enabled: bool, siteKey: str, login: bool, register: bool, reset: bool }), customerAi: bool }, ["google", "turnstile"]),
   Branding: object({ ...fields("name legalName email supportEmail phone whatsappUrl country address description primaryColor accentColor siteMode"), githubUrl: nullable(str), logos: object(fields("primary square favicon", bool)), updatedAt: int, website: object(fields("publicUrl appUrl supportUrl privacyUrl termsUrl")), seo: object(fields("browserTitle metaDescription")) }),

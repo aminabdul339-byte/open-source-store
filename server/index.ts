@@ -321,6 +321,16 @@ app.post("/api/me/email/cancel", async (c) => {
   const { cancelEmailChange } = await import("./email-change");
   return ok(c, await cancelEmailChange(c.get("db"), c.get("user").id));
 });
+app.post("/api/me/close/challenge", async (c) => {
+  const { sendCurrentEmailCode } = await import("./email-change");
+  return ok(c, await sendCurrentEmailCode(c.get("db"), c.env, c.get("user").id, new URL(c.req.url).origin, "close_account"));
+});
+app.post("/api/me/close", async (c) => {
+  const body = parse(clientRequestSchemas["POST /api/me/close"], await c.req.json().catch(() => null));
+  if (!allowQuoteAttempt(`close-account:${c.get("user").id}`, 5, 60000)) throw new AppError("RATE_LIMITED", "Too many attempts. Try again shortly.", 429);
+  const { closeAccount } = await import("./account-closure");
+  return ok(c, await closeAccount(c.get("db"), c.env, c.get("user").id, body));
+});
 app.post("/api/me/google/unlink", async (c) => {
   const body = parse(clientRequestSchemas["POST /api/me/google/unlink"], await c.req.json());
   const { unlinkGoogle } = await import("./email-change");

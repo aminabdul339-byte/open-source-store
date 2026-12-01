@@ -919,6 +919,8 @@ export const emailChangeCodes = sqliteTable("email_change_codes", {
   id: text("id").primaryKey(),
   userId: text("user_id").notNull(),
   codeHash: text("code_hash").notNull(),
+  /** `email_change` or `close_account`; a code is only accepted for the purpose it was issued for. */
+  purpose: text("purpose").notNull().default("email_change"),
   expiresAt: integer("expires_at").notNull(),
   createdAt: integer("created_at").notNull(),
   usedAt: integer("used_at"),

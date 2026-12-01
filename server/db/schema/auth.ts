@@ -14,6 +14,8 @@ export const user = sqliteTable(
     phone: text("phone"),
     country: text("country"),
     status: text("status").notNull().default("active"),
+    /** Set when the customer closes their own account. Data is kept; sign-in is blocked. */
+    closedAt: integer("closed_at", { mode: "timestamp_ms" }),
     twoFactorEnabled: integer("two_factor_enabled", { mode: "boolean" }).default(false),
   },
   (table) => [index("user_email_idx").on(table.email)],

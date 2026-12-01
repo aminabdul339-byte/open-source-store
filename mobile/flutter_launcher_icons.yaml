@@ -1,0 +1,10 @@
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: tool/brand/app_icon.png
+  remove_alpha_ios: true
+  adaptive_icon_background: "#FF6A00"
+  adaptive_icon_foreground: tool/brand/app_icon_foreground.png
+  # The approved foreground already includes its adaptive-icon safe area.
+  adaptive_icon_foreground_inset: 0
+  adaptive_icon_monochrome: tool/brand/app_icon_foreground.png
