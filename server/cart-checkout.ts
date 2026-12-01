@@ -6,8 +6,9 @@ import { customerPurchaseQuote } from "../src/domain/purchase";
 import { manualPurchaseInput, type ManualPurchaseInput } from "../src/domain/manual-purchase";
 import type { CartShop } from "../src/domain/cart-display";
 import type { Database } from "./db/client";
-import { cartItems, cartPreviews, cartPreviewGroups, cartCheckouts, procurementOrders, marketingCoupons, purchaseCouponRedemptions } from "./db/schema";
+import { cartItems, cartPreviews, cartPreviewGroups, cartCheckouts, procurementOrders, marketingCoupons, purchaseCouponRedemptions, purchaseOrderAttachments } from "./db/schema";
 import { unavailableCoupon } from "./purchase-coupons";
+import { discardOrderAttachments } from "./purchase-attachments";
 import { cartProduct } from "./purchase-products";
 import { previewPurchase, preparePurchaseCreation } from "./purchase";
 import { quoteManualPurchase, prepareManualCreation } from "./manual-purchase";
@@ -121,7 +122,7 @@ export async function readCartCheckout(db: Database, customerId: string, id: str
   return JSON.parse(row.result);
 }
 
-export async function checkoutCart(db: Database, actor: { id: string; email: string }, raw: unknown): Promise<CheckoutResult> {
+export async function checkoutCart(db: Database, actor: { id: string; email: string }, raw: unknown, bucket?: R2Bucket): Promise<CheckoutResult> {
   const input = parseInput(cartCheckoutInput, raw);
   const replay = async () => {
     const [existing] = await db.select().from(cartCheckouts).where(eq(cartCheckouts.id, input.id));
@@ -130,6 +131,7 @@ export async function checkoutCart(db: Database, actor: { id: string; email: str
     return JSON.parse(existing.result) as CheckoutResult;
   };
   const previous = await replay(); if (previous) return previous;
+  const attachments: (typeof purchaseOrderAttachments.$inferInsert)[] = [];
   try {
   const [preview] = await db.select().from(cartPreviews).where(and(eq(cartPreviews.id, input.previewId), eq(cartPreviews.customerId, actor.id)));
   if (!preview) throw new AppError("NOT_FOUND", "Cart preview not found.", 404);
@@ -137,12 +139,29 @@ export async function checkoutCart(db: Database, actor: { id: string; email: str
   if (preview.expiresAt <= Date.now()) throw new AppError("CART_PREVIEW_EXPIRED", "Request a new cart preview.", 409);
   const selection = JSON.parse(preview.selection) as Selection;
   const groups = (await db.select().from(cartPreviewGroups).where(eq(cartPreviewGroups.previewId, preview.id)).orderBy(cartPreviewGroups.position)).map(row => JSON.parse(row.payload) as Group);
-  await selectedRows(db, actor.id, selection);
+  const rows = new Map((await selectedRows(db, actor.id, selection)).map(row => [identity(row), row]));
+  const remarks = new Map((input.remarks ?? []).map(remark => [identity(remark), remark]));
+  for (const key of remarks.keys()) {
+    if (!rows.has(key)) throw new AppError("VALIDATION_ERROR", "Remarks must belong to standard items in the cart preview.", 400);
+  }
   await checkCouponCapacity(db, groups);
   const writes = [] as (Awaited<ReturnType<typeof preparePurchaseCreation>>["statements"][number] | Awaited<ReturnType<typeof prepareManualCreation>>[number])[];
   for (const group of groups) {
     if (group.manual) writes.push(...await prepareManualCreation(db, actor, { ...group.manual.form, id: group.orderId }, group.manual.pricing));
-    else writes.push(...(await preparePurchaseCreation(db, actor, actor.id, { id: group.orderId, quoteId: group.quoteId })).statements);
+    else {
+      const items = group.items.flatMap(item => {
+        const key = identity(item);
+        const note = remarks.get(key);
+        if (!note) return [];
+        const row = rows.get(key)!;
+        return [{ productId: row.productId, skuId: row.skuId, remark: note.remark, attachmentUploadIds: note.attachmentUploadIds }];
+      });
+      const prepared = await preparePurchaseCreation(db, actor, actor.id, {
+        id: group.orderId, quoteId: group.quoteId, items: items.length ? items : undefined,
+      }, bucket);
+      attachments.push(...prepared.attachments);
+      writes.push(...prepared.statements);
+    }
   }
   const totals = summary(groups);
   const result: CheckoutResult = { id: input.id, previewId: preview.id, currency: totals.currency, totalCents: totals.totalCents, orders: groups.map(g => ({ id: g.orderId, key: g.key, type: g.type, platform: g.platform })) };
@@ -161,7 +180,6 @@ export async function checkoutCart(db: Database, actor: { id: string; email: str
         : db.update(cartItems).set({ state: "submitted", updatedAt: now }).where(and(eq(cartItems.customerId, actor.id), eq(cartItems.id, item.id), eq(cartItems.type, item.type), eq(cartItems.version, item.version)))),
     ]);
   } catch (error) {
-    const committed = await replay(); if (committed) return committed;
     if ((await db.select().from(cartCheckouts).where(eq(cartCheckouts.previewId, preview.id))).length) throw new AppError("CART_CHECKOUT_CONFLICT", "Preview already checked out. Retry with the original checkout id.", 409);
     await selectedRows(db, actor.id, selection);
     if (preview.expiresAt <= Date.now()) throw new AppError("CART_PREVIEW_EXPIRED", "Request a new cart preview.", 409);
@@ -171,6 +189,14 @@ export async function checkoutCart(db: Database, actor: { id: string; email: str
   }
   return result;
   } catch (error) {
+    if (attachments.length) {
+      // Keep any copies referenced by D1 if the batch committed before returning an error.
+      const orderIds = [...new Set(attachments.map(attachment => attachment.orderId))];
+      const saved = await db.select({ id: purchaseOrderAttachments.id }).from(purchaseOrderAttachments)
+        .where(inArray(purchaseOrderAttachments.orderId, orderIds));
+      const retained = new Set(saved.map(row => row.id));
+      await discardOrderAttachments(bucket, attachments.filter(attachment => !retained.has(attachment.id)));
+    }
     // Another request may finish while we are checking versions or preparing writes.
     const committed = await replay(); if (committed) return committed;
     throw error;

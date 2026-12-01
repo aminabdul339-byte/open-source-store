@@ -78,9 +78,19 @@ A verified email address is updated only after the new email is confirmed:
 
 Until confirmation completes, the old email remains active. Emails already belonging to another account are rejected. Security emails bypass notification preferences, just like welcome, email verification, and password reset emails.
 
+## Customer Account Closure
+
+"Delete account" in the customer app closes the account; it does not erase data.
+
+- `POST /api/me/close` takes `{ password?, code? }`. Accounts with a password send `password`; accounts without one (Google-only) send the 6-digit `code` from `POST /api/me/close/challenge`. Codes are stored with a `purpose` (`email_change` or `close_account`), so a code only works for the action it was issued for. Wrong password or code returns 403; attempts are limited to 5 per minute per Worker isolate.
+- In one D1 batch the server sets `user.status = "closed"` and `user.closed_at`, and deletes every session of the user. Calling it again is a no-op. Team accounts (any `staff_members` row) get 409.
+- Orders, purchase orders, packages, shipments, wallet ledger, addresses and other records are kept. A wallet balance or open orders do not block closing, and nothing is refunded. The email stays taken; there is no self-service or admin reopen yet.
+- Sign-in is blocked by the Better Auth `session.create.before` hook (`assertSessionAllowed` in `server/account-closure.ts`), which covers email and password, Google, and the session created after email verification. Non-active users get `ACCOUNT_CLOSED` ("This account has been closed"). The customer session middleware also rejects an existing session of a closed user with the same code (403).
+- Fulfillment sync, webhooks and Cron keep working on the closed user's records. Notification emails created for those records (for example package or payment notices) are still queued to the closed address.
+
 ## Related Code
 
-- `server/platform.ts`, `server/advanced.ts`, `server/numbering.ts`, `server/pay-factor.ts`, `server/email-change.ts`
+- `server/platform.ts`, `server/advanced.ts`, `server/numbering.ts`, `server/pay-factor.ts`, `server/email-change.ts`, `server/account-closure.ts`
 - `src/domain/numbering.ts`, `src/domain/security.ts`
 - `src/admin/pages/AdminAdvanced.tsx`
 - `server/auth.ts`

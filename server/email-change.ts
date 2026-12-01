@@ -26,7 +26,9 @@ export async function accountSecurityView(db: Database, userId: string) {
   };
 }
 
-export async function sendCurrentEmailCode(db: Database, env: MailEnv, userId: string, origin: string) {
+export type CodePurpose = "email_change" | "close_account";
+
+export async function sendCurrentEmailCode(db: Database, env: MailEnv, userId: string, origin: string, purpose: CodePurpose = "email_change") {
   const accountRow = (await db.select({ email: user.email, name: user.name }).from(user).where(eq(user.id, userId)))[0];
   if (!accountRow) throw new AppError("NOT_FOUND", "Account not found.", 404);
   const since = Date.now() - HOUR;
@@ -37,6 +39,7 @@ export async function sendCurrentEmailCode(db: Database, env: MailEnv, userId: s
     id: crypto.randomUUID(),
     userId,
     codeHash: await sha256(`${env.BETTER_AUTH_SECRET}:${code}`),
+    purpose,
     expiresAt: Date.now() + 10 * 60 * 1000,
     createdAt: Date.now(),
     usedAt: null,
@@ -51,7 +54,10 @@ export async function sendCurrentEmailCode(db: Database, env: MailEnv, userId: s
       idempotencyKey: `email-challenge:${userId}:${crypto.randomUUID()}`,
       detail: code,
       subject: "Confirm it's you",
-      body: "Hello {{customer_name}},\n\nYour confirmation code is {{detail}}. It expires in 10 minutes. If you did not request an email change, you can ignore this message.",
+      body:
+        purpose === "close_account"
+          ? "Hello {{customer_name}},\n\nYour confirmation code is {{detail}}. It expires in 10 minutes. If you did not ask to close your account, you can ignore this message."
+          : "Hello {{customer_name}},\n\nYour confirmation code is {{detail}}. It expires in 10 minutes. If you did not request an email change, you can ignore this message.",
     },
     env,
   );
@@ -180,7 +186,7 @@ export async function unlinkGoogle(db: Database, userId: string, password: strin
   return { ok: true as const };
 }
 
-async function assertIdentity(db: Database, env: MailEnv, userId: string, password: string, code: string) {
+export async function assertIdentity(db: Database, env: MailEnv, userId: string, password: string, code: string, purpose: CodePurpose = "email_change") {
   const view = await accountSecurityView(db, userId);
   if (view.hasPassword) {
     await assertPassword(db, userId, password);
@@ -193,7 +199,7 @@ async function assertIdentity(db: Database, env: MailEnv, userId: string, passwo
     await db
       .select()
       .from(emailChangeCodes)
-      .where(and(eq(emailChangeCodes.userId, userId), eq(emailChangeCodes.codeHash, hash), isNull(emailChangeCodes.usedAt)))
+      .where(and(eq(emailChangeCodes.userId, userId), eq(emailChangeCodes.codeHash, hash), eq(emailChangeCodes.purpose, purpose), isNull(emailChangeCodes.usedAt)))
       .limit(1)
   )[0];
   if (!row || row.expiresAt <= Date.now()) throw new AppError("FORBIDDEN", "That code is invalid or expired.", 403);

@@ -9,6 +9,7 @@ import type { Database } from "./db/client";
 import { authSchema, session } from "./db/schema";
 import { createEmailService } from "./services/email";
 import { ensureAccountRows } from "./account";
+import { assertSessionAllowed } from "./account-closure";
 import { emailBrand } from "./business";
 import { enqueueSecurityEmail } from "./email/mailer";
 import { allocateNumber } from "./numbering";
@@ -122,6 +123,7 @@ export async function createAuth(env: WorkerBindings, db: Database, request: Req
         phone: { type: "string", required: false },
         country: { type: "string", required: false },
         status: { type: "string", required: false, input: false, defaultValue: "active" },
+        closedAt: { type: "date", required: false, input: false },
       },
     },
     plugins: [...clientAuthPlugins(), twoFactor({ issuer })],
@@ -163,6 +165,13 @@ export async function createAuth(env: WorkerBindings, db: Database, request: Req
       }),
     },
     databaseHooks: {
+      session: {
+        create: {
+          before: async (record) => {
+            await assertSessionAllowed(db, record.userId);
+          },
+        },
+      },
       user: {
         create: {
           before: async (account) => {

@@ -59,3 +59,14 @@ next-env.d.ts
 
 # API worker dry-run build output (vinext owns dist/)
 dist-api
+
+# Flutter app (mobile/)
+mobile/build/
+mobile/.dart_tool/
+mobile/.fvm/
+mobile/ios/Pods/
+mobile/ios/.symlinks/
+mobile/ios/Flutter/ephemeral/
+mobile/android/.gradle/
+mobile/android/local.properties
+mobile/.flutter-plugins-dependencies

@@ -1,0 +1,12 @@
+flutter_native_splash:
+  color: "#FF6A00"
+  image: tool/brand/splash_logo.png
+  fullscreen: false
+  web: false
+  android_screen_orientation: portrait
+  # Keep the app's existing iOS status bar configuration.
+  info_plist_files: []
+  android_12:
+    image: tool/brand/splash_logo.png
+    color: "#FF6A00"
+    icon_background_color: "#FF6A00"

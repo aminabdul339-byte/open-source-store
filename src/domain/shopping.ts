@@ -1,4 +1,4 @@
-import { couponCodeInput } from "./purchase-options";
+import { couponCodeInput, orderAttachmentsInput, orderRemarkInput } from "./purchase-options";
 import { clientImageIdPattern } from "./client-images";
 import { z } from "zod";
 import { purchaseChannel } from "./purchase";
@@ -9,7 +9,18 @@ export const favoriteInput = z.object({ channel: purchaseChannel, productId: ide
 export const cartInput = favoriteInput.extend({ skuId: identifier, quantity: z.number().int().min(1).max(999) }).strict();
 export const cartUpdateInput = z.object({ quantity: z.number().int().min(1).max(999), version: z.number().int().positive() }).strict();
 export const cartPreviewInput = z.object({ couponCode: couponCodeInput, items: z.array(z.object({ id: z.string().uuid(), type: z.enum(["standard", "manual"]).default("standard"), version: z.number().int().positive() }).strict()).min(1).max(50) }).strict().refine(v => new Set(v.items.map(i => `${i.type}:${i.id}`)).size === v.items.length, "Duplicate cart items.");
-export const cartCheckoutInput = z.object({ id: z.string().uuid(), previewId: z.string().uuid(), confirm: z.literal(true) }).strict();
+const cartCheckoutRemarkInput = z.object({
+  id: z.string().uuid(),
+  type: z.literal("standard"),
+  remark: orderRemarkInput,
+  attachmentUploadIds: orderAttachmentsInput,
+}).strict();
+export type CartCheckoutRemark = z.infer<typeof cartCheckoutRemarkInput>;
+export const cartCheckoutInput = z.object({
+  id: z.string().uuid(), previewId: z.string().uuid(), confirm: z.literal(true),
+  remarks: z.array(cartCheckoutRemarkInput).max(50)
+    .refine(items => new Set(items.map(item => item.id)).size === items.length, "Duplicate cart remark entries.").optional(),
+}).strict();
 export const shoppingPageInput = z.object({ page: z.coerce.number().int().min(1).max(10000).default(1), pageSize: z.coerce.number().int().min(1).max(50).default(20) }).strict();
 export const sellerSearchInput = z.object({ channel: z.enum(["1688", "weidian"]), seller_open_id: identifier.optional(), shop_id: identifier.optional(), keyword: z.string().trim().max(120).optional(), ...paging }).strict().refine(v => v.channel === "1688" ? !!v.seller_open_id : !!v.shop_id, "1688 requires seller_open_id; Weidian requires shop_id.");
 const publicImageUrl = z.string().url().max(2000).refine(value => {

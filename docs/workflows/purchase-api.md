@@ -124,7 +124,7 @@ Clients consume these APIs independently without modifying the customer frontend
 | `PATCH /api/cart/items/:id` | `{quantity, version}`, absolute quantity; optimistic locking prevents concurrent overwrites, returning 409 on conflict |
 | `DELETE /api/cart/items/:id` | Idempotently removes the authenticated user's item; returns ok if repeated or non-existent |
 | `POST /api/cart/preview` | `{items:[{id,type,version}]}`, up to 50 mixed standard and manual items; splits quotes by platform/shop |
-| `POST /api/cart/checkout` | `{id,previewId,confirm:true}`, atomically creates split orders and awaiting-payment bills |
+| `POST /api/cart/checkout` | `{id,previewId,confirm:true,remarks?}`, atomically creates split orders and awaiting-payment bills |
 | `GET /api/cart/checkouts/:id` | Queries the authenticated user's unified checkout result for recovery after disconnect |
 | `GET /api/favorites` | Paginated query of the user's favorites; `page`/`pageSize` default 1/20, max 50 |
 | `POST /api/favorites` | `{channel, productId}`, fetches real product and adds to favorites |
@@ -635,16 +635,26 @@ Unified checkout request:
 {
   "id": "client-generated-UUID-for-this-checkout",
   "previewId": "preview-response-data-id",
-  "confirm": true
+  "confirm": true,
+  "remarks": [
+    {
+      "id": "standard-item-UUID",
+      "type": "standard",
+      "remark": "Please check the sizing.",
+      "attachmentUploadIds": []
+    }
+  ]
 }
 ```
 
-Returns `{data:{id,previewId,currency,totalCents,orders:[{id,key,type,platform}]},requestId}`. Each `orders[].id` is an independent purchase order ID used for detail queries, wallet payment, or creating a Stripe Checkout session; there is no combined charge and no automatic HioBuy order creation or payment. Standard SKU remarks/attachments remain supported by the single-order checkout endpoint and no remark override parameters are added to unified cart checkout; manual items retain their saved form data.
+Returns `{data:{id,previewId,currency,totalCents,orders:[{id,key,type,platform}]},requestId}`. Each `orders[].id` is an independent purchase order ID used for detail queries, wallet payment, or creating a Stripe Checkout session.
 
-Quotes remain valid for at most 8 minutes, and checkout must match cart versions and `draft` state. A single D1 batch writes all sub-orders, items, awaiting-payment bills, coupon reservations, checkout outcome, and cart cleanup; any failure rolls back everything. Selected standard items are deleted, selected manual items are marked `submitted`, and unselected items remain untouched; checkout amounts are determined solely by server-side snapshots. Order number sequences may have gaps after failures, without creating duplicate orders.
+The optional `remarks` array uses the `id` and `type` from `groups[].items` in the preview. In standard groups, these items correspond by position to `quote.lines`. Each selected standard entry can appear once, with up to 1,000 characters of text and five distinct upload IDs. Each split order allows up to 20 images. Upload ownership and expiry use the same rules as direct purchase checkout. Unknown, duplicate, and manual remark entries are rejected. Fill & Buy orders use the form snapshot, including saved remarks. Omitting `remarks` keeps the existing checkout behavior.
 
-After a disconnect or timeout, retry `POST` with the original `id+previewId` or query `GET /api/cart/checkouts/:id`. Succeeded checkouts return the original order list even after the preview has expired; the same `id` cannot switch `previewId`, and one `previewId` cannot be resubmitted under a different `id`. Among different previews with overlapping selections, only one checkout can succeed. Querying an unsuccessful checkout returns 404 and should not trigger blind retries with a new `id`.
+Quotes remain valid for at most 8 minutes, and checkout must match cart versions and `draft` state. A single D1 batch writes all sub-orders, items, item remarks and attachment records, awaiting-payment bills, coupon reservations, checkout outcome, and cart cleanup. A failed batch rolls back all those writes. Selected standard items are deleted, selected manual items are marked `submitted`, and unselected items remain untouched. Checkout amounts come from server-side snapshots. Order number sequences may have gaps after failures.
 
-Common errors: `VALIDATION_ERROR` (empty selection, over 50 items, duplicate `id+type`), `NOT_FOUND` (missing item or no access), `CART_CHANGED` (item version/state changed), `CART_PREVIEW_EXPIRED` (quote expired), `CART_CHECKOUT_CONFLICT` (checkout key or preview already used), `COUPON_UNAVAILABLE` (coupon invalid or out of redemptions).
+After a disconnect or timeout, retry `POST` with the original `id+previewId` or query `GET /api/cart/checkouts/:id`. Once checkout succeeds, any schema-valid retry with the same keys returns the original result, including after the preview expires. The first successful submission determines the stored remarks and attachments. The same `id` cannot switch `previewId`, and one `previewId` cannot be resubmitted under a different `id`. Among different previews with overlapping selections, only one checkout can succeed. Querying an unsuccessful checkout returns 404 and should not trigger blind retries with a new `id`.
+
+Common errors: `VALIDATION_ERROR` (invalid selection, invalid or duplicate remark entry, attachment limit exceeded), `NOT_FOUND` (missing item, missing or expired upload, or no access), `CART_CHANGED` (item version/state changed), `CART_PREVIEW_EXPIRED` (quote expired), `CART_CHECKOUT_CONFLICT` (checkout key or preview already used), `COUPON_UNAVAILABLE` (coupon invalid or out of redemptions).
 
 Migration `0032_calm_whirlwind.sql` adds `cart_previews`, `cart_preview_groups`, and `cart_checkouts`. Internal snapshots for each sub-order are stored separately to avoid large manual forms exceeding single-row size limits; clients receive only filtered selling-price DTOs without procurement costs, markup rules, or internal requests. The migration does not modify historical orders or existing bills.

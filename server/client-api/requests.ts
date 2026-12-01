@@ -62,6 +62,7 @@ export const clientRequestSchemas = {
     }),
 "POST /api/me/email": z.object({ email: z.string().trim().email().max(200), password: z.string().max(200).optional().default(""), code: z.string().max(20).optional().default("") }),
 "POST /api/me/google/unlink": z.object({ password: z.string().min(8).max(200) }),
+"POST /api/me/close": z.object({ password: z.string().max(200).optional(), code: z.string().max(20).optional() }),
 "POST /api/account/email/confirm": z.object({ token: z.string().trim().min(20).max(200) }),
 "POST /api/packages/prealert": z.object({
       items: z.array(prealertItem).min(1, "Enter at least one tracking number.").max(30, "You can pre-alert up to 30 tracking numbers at once."),

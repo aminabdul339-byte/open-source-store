@@ -528,6 +528,7 @@ export interface ProcurementQuoteLine {
 export interface ProcurementCartPreviewGroup {
   key: string;
   type: "standard" | "manual";
+  items: ProcurementCartSelection[];
   platform: string;
   shop: ProcurementCartShop;
   estimated?: boolean;

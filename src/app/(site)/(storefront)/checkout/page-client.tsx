@@ -10,6 +10,7 @@ import { ChevronDown, ChevronUp, FileEdit, HelpCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Spinner } from "@/components/ui/spinner";
+import type { CartCheckoutRemark } from "@/domain/shopping";
 import { useProcurementResource } from "@/hooks/use-procurement-resource";
 import { getErrorMessage } from "@/lib/error-message";
 import {
@@ -20,6 +21,7 @@ import {
   ProcurementApiError,
 } from "@/lib/procurement/client";
 import {
+  cartCheckoutRemarks,
   procurementCartChanged,
   purchaseLoginHref,
   purchaseOrderRemarkItems,
@@ -37,8 +39,12 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
-async function checkoutDestination(checkoutId: string, previewId: string) {
-  const result = await checkoutProcurementCart(checkoutId, previewId);
+async function checkoutDestination(
+  checkoutId: string,
+  previewId: string,
+  remarks: CartCheckoutRemark[],
+) {
+  const result = await checkoutProcurementCart(checkoutId, previewId, remarks);
   window.dispatchEvent(new Event(procurementCartChanged));
   return result.orders.length === 1
     ? purchasePaymentHref(result.orders[0].id)
@@ -226,11 +232,15 @@ function PurchaseCheckout({ id }: { id: string }) {
         router.replace(safeRedirectPath(draft.sourcePath || "/cart", "/cart"));
         return;
       }
-      const remarkItems =
-        draft.form || draft.quote.groups?.length
-          ? undefined
-          : purchaseOrderRemarkItems(draft);
-      if (remarkItems?.error) {
+      const cartRemarks =
+        !draft.form && draft.quote.groups?.length
+          ? cartCheckoutRemarks(draft)
+          : undefined;
+      const purchaseRemarks =
+        !draft.form && !cartRemarks
+          ? purchaseOrderRemarkItems(draft)
+          : undefined;
+      if (cartRemarks?.error || purchaseRemarks?.error) {
         toast.error(t("You can attach up to 20 images in one order"));
         return;
       }
@@ -239,14 +249,14 @@ function PurchaseCheckout({ id }: { id: string }) {
         ? purchasePaymentHref(
             (await createProcurementManualOrder(draft.form)).id,
           )
-        : draft.quote.groups?.length
-          ? await checkoutDestination(id, draft.quote.id)
+        : cartRemarks
+          ? await checkoutDestination(id, draft.quote.id, cartRemarks.items)
           : purchasePaymentHref(
               (
                 await createProcurementPurchaseOrder(
                   id,
                   draft.quote.id,
-                  remarkItems?.items,
+                  purchaseRemarks?.items,
                 )
               ).id,
             );
