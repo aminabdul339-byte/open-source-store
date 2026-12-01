@@ -175,11 +175,18 @@ FakeReply failureReply(
 
 /// The whole app opened on a Forwarding route with a fake network.
 class ForwardingFixture {
-  ForwardingFixture({this.token = 'stored', this.overrides = const []});
+  ForwardingFixture({
+    this.token = 'stored',
+    this.overrides = const [],
+    this.navCounts = (warehouseParcels: 0, unpaidShipments: 0),
+  });
 
   final http = FakeHttpClientAdapter();
   final String? token;
   final List<Override> overrides;
+
+  /// What `/api/nav` answers (the tab counts).
+  final ({int warehouseParcels, int unpaidShipments}) navCounts;
   int navReads = 0;
   late HomeFixture app;
 
@@ -219,7 +226,7 @@ class ForwardingFixture {
       extraOverrides: [
         meNavCountsProvider.overrideWith((ref) async {
           navReads++;
-          return (claims: 0, unpaidShipments: 0);
+          return navCounts;
         }),
         ...overrides,
       ],

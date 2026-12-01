@@ -119,13 +119,13 @@ final meNavCountsProvider = MeNavCountsProvider._();
 final class MeNavCountsProvider
     extends
         $FunctionalProvider<
-          AsyncValue<({int claims, int unpaidShipments})?>,
-          ({int claims, int unpaidShipments})?,
-          FutureOr<({int claims, int unpaidShipments})?>
+          AsyncValue<({int unpaidShipments, int warehouseParcels})?>,
+          ({int unpaidShipments, int warehouseParcels})?,
+          FutureOr<({int unpaidShipments, int warehouseParcels})?>
         >
     with
-        $FutureModifier<({int claims, int unpaidShipments})?>,
-        $FutureProvider<({int claims, int unpaidShipments})?> {
+        $FutureModifier<({int unpaidShipments, int warehouseParcels})?>,
+        $FutureProvider<({int unpaidShipments, int warehouseParcels})?> {
   /// `GET /api/nav` (what the website's member sidebar reads).
   MeNavCountsProvider._()
     : super(
@@ -143,17 +143,16 @@ final class MeNavCountsProvider
 
   @$internal
   @override
-  $FutureProviderElement<({int claims, int unpaidShipments})?> $createElement(
-    $ProviderPointer pointer,
-  ) => $FutureProviderElement(pointer);
+  $FutureProviderElement<({int unpaidShipments, int warehouseParcels})?>
+  $createElement($ProviderPointer pointer) => $FutureProviderElement(pointer);
 
   @override
-  FutureOr<({int claims, int unpaidShipments})?> create(Ref ref) {
+  FutureOr<({int unpaidShipments, int warehouseParcels})?> create(Ref ref) {
     return meNavCounts(ref);
   }
 }
 
-String _$meNavCountsHash() => r'bdd7eaf78524e5268ecba055979a0a1384a27d48';
+String _$meNavCountsHash() => r'cc5ecfcb980926704fc6dc30281534a9519a7214';
 
 /// `GET /api/purchase-orders/counts`, shared with the Purchase Order tabs.
 
@@ -294,4 +293,4 @@ final class MeCountsProvider
   }
 }
 
-String _$meCountsHash() => r'1d157aa052c6a30a3db6e2de3563c94253dba0b0';
+String _$meCountsHash() => r'716cee2643bad4325d56a3b9a854a201d3785e03';

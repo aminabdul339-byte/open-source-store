@@ -18,6 +18,7 @@ import '../../shared/list/paged_list_view.dart';
 import '../../shared/widgets/app_bottom_sheet.dart';
 import '../../shared/widgets/app_header.dart';
 import '../../shared/widgets/empty_state.dart';
+import '../me/data/me_entries.dart' show formatBadgeCount;
 import '../me/data/me_summary.dart';
 import 'data/forwarding_models.dart';
 import 'data/forwarding_repository.dart';
@@ -179,6 +180,10 @@ class _ForwardingPageState extends ConsumerState<ForwardingPage> {
         paging.pages.isNotEmpty &&
         paging.error == null &&
         parcels.isNotEmpty;
+    // Received parcels and unpaid shipments from `/api/nav` (also Me's
+    // badges); nothing until it answers, nothing on a failure.
+    final nav = ref.watch(meNavCountsProvider);
+    final counts = nav.hasError ? null : nav.value;
     return Scaffold(
       backgroundColor: AppColors.pageBackground,
       body: Column(
@@ -194,7 +199,12 @@ class _ForwardingPageState extends ConsumerState<ForwardingPage> {
               }
             },
           ),
-          _TabStrip(selected: tab, keys: _tabKeys, onSelect: _selectTab),
+          _TabStrip(
+            selected: tab,
+            keys: _tabKeys,
+            counts: counts,
+            onSelect: _selectTab,
+          ),
           if (paging != null)
             Expanded(
               child: PagedListView<ForwardingItem>(
@@ -264,11 +274,13 @@ class _TabStrip extends StatelessWidget {
   const _TabStrip({
     required this.selected,
     required this.keys,
+    required this.counts,
     required this.onSelect,
   });
 
   final ForwardingTab selected;
   final Map<ForwardingTab, GlobalKey> keys;
+  final ({int warehouseParcels, int unpaidShipments})? counts;
   final ValueChanged<ForwardingTab> onSelect;
 
   @override
@@ -293,6 +305,11 @@ class _TabStrip extends StatelessWidget {
                 key: ValueKey('forwarding-tab-${tab.param}'),
                 tab: tab,
                 selected: tab == selected,
+                count: switch (tab) {
+                  ForwardingTab.warehouse => counts?.warehouseParcels,
+                  ForwardingTab.pendingPayment => counts?.unpaidShipments,
+                  _ => null,
+                },
                 onTap: () => onSelect(tab),
               ),
             ),
@@ -302,51 +319,138 @@ class _TabStrip extends StatelessWidget {
   );
 }
 
+/// A Forwarding tab. [count]: Warehouse shows its received parcels as a
+/// grey pill (information); Pending payment its unpaid shipments as a red
+/// dot (action needed), like Pending Payment on Purchase Orders.
 class _Tab extends StatelessWidget {
   const _Tab({
     super.key,
     required this.tab,
     required this.selected,
+    required this.count,
     required this.onTap,
   });
 
   final ForwardingTab tab;
   final bool selected;
+  final int? count;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    selected: selected,
-    child: InkWell(
-      onTap: onTap,
-      child: Stack(
-        alignment: Alignment.bottomCenter,
+  Widget build(BuildContext context) {
+    final count = this.count ?? 0;
+    final label = Text(
+      tab.label,
+      maxLines: 1,
+      style: TextStyle(
+        fontSize: 13.5.sp,
+        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+        color: selected ? AppColors.primary : AppColors.muted,
+      ),
+    );
+    final Widget content;
+    if (count <= 0) {
+      content = label;
+    } else if (tab == ForwardingTab.pendingPayment) {
+      content = Stack(
+        clipBehavior: Clip.none,
         children: [
-          Container(
-            height: 46,
-            padding: EdgeInsets.symmetric(horizontal: 13.w),
-            alignment: Alignment.center,
-            child: Text(
-              tab.label,
-              maxLines: 1,
-              style: TextStyle(
-                fontSize: 13.5.sp,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                color: selected ? AppColors.primary : AppColors.muted,
-              ),
-            ),
-          ),
-          Container(
-            width: 22,
-            height: 3,
-            decoration: BoxDecoration(
-              color: selected ? AppColors.primary : Colors.transparent,
-              borderRadius: BorderRadius.circular(2),
-            ),
+          label,
+          PositionedDirectional(
+            top: -9,
+            end: -14,
+            child: _CountDot(label: formatBadgeCount(count)),
           ),
         ],
+      );
+    } else {
+      content = Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 5.w,
+        children: [
+          label,
+          _CountPill(label: formatBadgeCount(count)),
+        ],
+      );
+    }
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: InkWell(
+        onTap: onTap,
+        child: Stack(
+          alignment: Alignment.bottomCenter,
+          children: [
+            Container(
+              height: 46,
+              padding: EdgeInsets.symmetric(horizontal: 13.w),
+              alignment: Alignment.center,
+              child: content,
+            ),
+            Container(
+              width: 22,
+              height: 3,
+              decoration: BoxDecoration(
+                color: selected ? AppColors.primary : Colors.transparent,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ],
+        ),
       ),
+    );
+  }
+}
+
+class _CountDot extends StatelessWidget {
+  const _CountDot({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+    padding: const EdgeInsets.symmetric(horizontal: 4),
+    alignment: Alignment.center,
+    decoration: BoxDecoration(
+      color: const Color(0xFFEF4444),
+      borderRadius: BorderRadius.circular(8),
+    ),
+    child: Text(
+      label,
+      style: TextStyle(
+        fontSize: 10.5.sp,
+        height: 1,
+        fontWeight: FontWeight.w600,
+        color: AppColors.onPrimary,
+      ),
+      textDirection: TextDirection.ltr,
+    ),
+  );
+}
+
+class _CountPill extends StatelessWidget {
+  const _CountPill({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    constraints: const BoxConstraints(minWidth: 18),
+    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+    alignment: Alignment.center,
+    decoration: BoxDecoration(
+      color: AppColors.borderHairline,
+      borderRadius: BorderRadius.circular(9),
+    ),
+    child: Text(
+      label,
+      style: TextStyle(
+        fontSize: 11.sp,
+        fontWeight: FontWeight.w600,
+        color: AppColors.muted,
+      ),
+      textDirection: TextDirection.ltr,
     ),
   );
 }

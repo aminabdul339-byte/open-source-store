@@ -5,7 +5,7 @@ import 'package:jiyun_app_client/features/me/widgets/me_header.dart';
 
 void main() {
   const counts = MeCounts(
-    claims: 6,
+    warehouseParcels: 6,
     unpaidShipments: 1,
     awaitingPaymentOrders: 2,
   );

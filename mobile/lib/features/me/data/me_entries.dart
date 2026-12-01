@@ -60,10 +60,10 @@ enum ForwardingEntry {
     received => 'Received'.tr(),
   };
 
-  /// The member sidebar badges "Warehouse" (claims) and "Parcel" (unpaid
-  /// shipments, which are the "Pending payment" tab).
+  /// Badges: "Warehouse" (parcels received at the warehouse) and "Pending
+  /// payment" (unpaid shipments).
   int? count(MeCounts counts) => switch (this) {
-    warehouse => counts.claims,
+    warehouse => counts.warehouseParcels,
     pendingPayment => counts.unpaidShipments,
     _ => null,
   };

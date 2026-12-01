@@ -36,7 +36,7 @@ Me fakeMe() => Me.fromJson({
 /// loader to count requests, delay or fail them.
 List<Override> meSummaryOverrides({
   Future<MeWallet?> Function()? wallet,
-  Future<({int claims, int unpaidShipments})?> Function()? nav,
+  Future<({int warehouseParcels, int unpaidShipments})?> Function()? nav,
   Future<int> Function()? orders,
 }) => [
   meWalletProvider.overrideWith(
@@ -45,7 +45,8 @@ List<Override> meSummaryOverrides({
         Future.value(const MeWallet(balanceMinor: 12840, currency: 'USD')),
   ),
   meNavCountsProvider.overrideWith(
-    (ref) => nav?.call() ?? Future.value((claims: 6, unpaidShipments: 1)),
+    (ref) =>
+        nav?.call() ?? Future.value((warehouseParcels: 6, unpaidShipments: 1)),
   ),
   mePurchaseOrderCountsProvider.overrideWith(
     (ref) async =>

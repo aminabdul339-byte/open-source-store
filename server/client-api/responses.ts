@@ -72,7 +72,7 @@ export const responseSchemas: Record<string, Schema> = {
   Me: object({ ...fields("id name email memberCode"), phone: nullable(str), country: nullable(str), isAdmin: bool, demoMode: bool, preferences: ref("Preferences"), emailDeliveryConfigured: bool, googleSignIn: bool, hasPassword: bool, googleLinked: bool, pendingEmail: nullable(object({ email: str, expiresAt: date })) }, ["id", "name", "email", "memberCode", "phone", "country", "isAdmin", "demoMode", "preferences", "emailDeliveryConfigured", "googleSignIn"]),
   Profile: object({ ...fields("id name email memberCode"), phone: nullable(str), country: nullable(str) }),
   PendingEmail: object({ pendingEmail: str }), EmailConfirmed: object({ email: str }),
-  Nav: object({ claims: int, unpaidShipments: int }),
+  Nav: object({ claims: int, unpaidShipments: int, warehouseParcels: int }),
   Notification: object({ ...fields("id type title body href"), read: bool, createdAt: date }),
   InvoiceProfile: object({ ...fields("id label kind name taxId email address countryRegion"), isDefault: bool }),
   Redirect: object({ url: nullable(str) }),

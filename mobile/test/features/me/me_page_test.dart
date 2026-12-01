@@ -422,7 +422,7 @@ void main() {
     ) async {
       await _open(tester);
       // The website's tabs and sidebar: pending payment orders, warehouse
-      // (claims) and pending payment shipments. Zero and unmapped: no badge.
+      // (received parcels) and pending payment shipments. Zero and unmapped: no badge.
       expect(_badge(tester, 'Pending Payment'), '2');
       expect(_badge(tester, 'Warehouse'), '6');
       expect(_badge(tester, 'Pending payment'), '1');
@@ -437,7 +437,7 @@ void main() {
       await _open(
         tester,
         summary: meSummaryOverrides(
-          nav: () async => (claims: 120, unpaidShipments: 0),
+          nav: () async => (warehouseParcels: 120, unpaidShipments: 0),
         ),
       );
       expect(_badge(tester, 'Warehouse'), '99+');
@@ -447,7 +447,7 @@ void main() {
     testWidgets('badges appear only after their count requests answer', (
       tester,
     ) async {
-      final nav = Completer<({int claims, int unpaidShipments})?>();
+      final nav = Completer<({int warehouseParcels, int unpaidShipments})?>();
       final wallet = Completer<MeWallet?>();
       const delay = Duration(seconds: 2);
       final http = FakeHttpClientAdapter()
@@ -494,7 +494,7 @@ void main() {
       expect(_badge(tester, 'Warehouse'), isNull);
       expect(_badge(tester, 'Pending payment'), isNull);
 
-      nav.complete((claims: 4, unpaidShipments: 0));
+      nav.complete((warehouseParcels: 4, unpaidShipments: 0));
       wallet.complete(const MeWallet(balanceMinor: 12840, currency: 'USD'));
       await tester.pump(delay);
       await _settle(tester);
@@ -795,7 +795,7 @@ void main() {
           },
           nav: () async {
             navs++;
-            return (claims: 1, unpaidShipments: 1);
+            return (warehouseParcels: 1, unpaidShipments: 1);
           },
           orders: () async {
             orders++;

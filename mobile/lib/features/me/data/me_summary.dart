@@ -24,13 +24,14 @@ final class MeWallet {
 /// has not answered (or failed): no badge, never a guessed 0.
 final class MeCounts {
   const MeCounts({
-    this.claims,
+    this.warehouseParcels,
     this.unpaidShipments,
     this.awaitingPaymentOrders,
   });
 
-  /// `GET /api/nav` `claims`: the website's "Warehouse" menu badge.
-  final int? claims;
+  /// `GET /api/nav` `warehouseParcels`: parcels received at the warehouse
+  /// (the Warehouse tab's `status=received` list).
+  final int? warehouseParcels;
 
   /// `GET /api/nav` `unpaidShipments`: the website's "Parcel" menu badge.
   final int? unpaidShipments;
@@ -100,13 +101,18 @@ MeWallet? _decodeWallet(String? json) {
 
 /// `GET /api/nav` (what the website's member sidebar reads).
 @Riverpod(retry: noRetry)
-Future<({int claims, int unpaidShipments})?> meNavCounts(Ref ref) async {
+Future<({int warehouseParcels, int unpaidShipments})?> meNavCounts(
+  Ref ref,
+) async {
   if (ref.watch(sessionProvider) is! SignedIn) return null;
   final response = await guardApi(
     () => ref.read(apiProvider).workspace.getNavigationCounts(),
   );
   final nav = response.data;
-  return (claims: nav.claims, unpaidShipments: nav.unpaidShipments);
+  return (
+    warehouseParcels: nav.warehouseParcels,
+    unpaidShipments: nav.unpaidShipments,
+  );
 }
 
 /// `GET /api/purchase-orders/counts`, shared with the Purchase Order tabs.
@@ -136,7 +142,7 @@ MeCounts meCounts(Ref ref) {
   final nav = ref.watch(meNavCountsProvider);
   final navCounts = nav.hasError ? null : nav.value;
   return MeCounts(
-    claims: navCounts?.claims,
+    warehouseParcels: navCounts?.warehouseParcels,
     unpaidShipments: navCounts?.unpaidShipments,
     awaitingPaymentOrders: ref.watch(meAwaitingPaymentOrderCountProvider),
   );

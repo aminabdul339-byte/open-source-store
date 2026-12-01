@@ -375,7 +375,7 @@ class ShipmentsFixture {
         }),
         meNavCountsProvider.overrideWith((ref) async {
           navReads++;
-          return (claims: 0, unpaidShipments: 0);
+          return (warehouseParcels: 0, unpaidShipments: 0);
         }),
       ],
     );

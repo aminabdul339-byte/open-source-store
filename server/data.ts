@@ -1,5 +1,5 @@
 import { savedPackageGoods } from "../src/domain/package-goods";
-import { and, desc, eq, inArray, or } from "drizzle-orm";
+import { and, count, desc, eq, inArray, or } from "drizzle-orm";
 import { isKnownDial } from "../src/domain/calling-codes";
 import { countryName, dialFor, isCountryCode, splitInternationalPhone, splitPersonName } from "../src/domain/countries";
 import { type RouteQuote } from "../src/domain/shipping";
@@ -1353,6 +1353,18 @@ export async function devMailbox(db: Database, email: string) {
 }
 
 export async function navCounts(db: Database, userId: string) {
-  const [claimItems, shipmentItems] = await Promise.all([listClaims(db, userId), loadShipments(db, userId)]);
-  return { claims: claimItems.length, unpaidShipments: shipmentItems.filter((item) => item.status === "TO_PAY").length };
+  const [claimItems, shipmentItems, warehouse] = await Promise.all([
+    listClaims(db, userId),
+    loadShipments(db, userId),
+    // Received parcels (the Warehouse list's `status=received`), counted in the database.
+    db
+      .select({ total: count() })
+      .from(packages)
+      .where(and(eq(packages.userId, userId), eq(packages.packageStatus, "RECEIVED"))),
+  ]);
+  return {
+    claims: claimItems.length,
+    unpaidShipments: shipmentItems.filter((item) => item.status === "TO_PAY").length,
+    warehouseParcels: warehouse[0]?.total ?? 0,
+  };
 }

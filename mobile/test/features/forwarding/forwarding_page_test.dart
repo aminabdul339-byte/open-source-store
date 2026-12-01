@@ -45,6 +45,51 @@ Future<void> _pullToRefresh(WidgetTester tester) async {
 void main() {
   homeTestSetUp();
 
+  group('tab counts', () {
+    Finder inTab(String param, String text) => find.descendant(
+      of: find.byKey(ValueKey('forwarding-tab-$param')),
+      matching: find.text(text),
+    );
+
+    testWidgets('Warehouse shows received parcels, Pending payment unpaid '
+        'shipments; zero shows nothing', (tester) async {
+      final f = ForwardingFixture(
+        navCounts: (warehouseParcels: 3, unpaidShipments: 2),
+      );
+      f.http.enqueue(pageReply(const [], pageSize: 50));
+      await f.open(tester, _warehouse);
+      await settleFrames(tester);
+      expect(inTab('warehouse', '3'), findsOneWidget);
+      expect(inTab('2', '2'), findsOneWidget);
+      for (final param in ['1', '3', '4', '5']) {
+        expect(
+          find.descendant(
+            of: find.byKey(ValueKey('forwarding-tab-$param')),
+            matching: find.byType(Text),
+          ),
+          findsOneWidget,
+          reason: 'tab $param has only its label',
+        );
+      }
+    });
+
+    testWidgets('no counts when both are zero', (tester) async {
+      final f = ForwardingFixture();
+      f.http.enqueue(pageReply(const [], pageSize: 50));
+      await f.open(tester, _warehouse);
+      await settleFrames(tester);
+      for (final param in ['warehouse', '2']) {
+        expect(
+          find.descendant(
+            of: find.byKey(ValueKey('forwarding-tab-$param')),
+            matching: find.byType(Text),
+          ),
+          findsOneWidget,
+        );
+      }
+    });
+  });
+
   group('Warehouse tab', () {
     testWidgets('skeleton, then a server error, retry and the empty state', (
       tester,

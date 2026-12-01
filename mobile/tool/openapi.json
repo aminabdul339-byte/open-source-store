@@ -38204,11 +38204,15 @@
           },
           "unpaidShipments": {
             "type": "integer"
+          },
+          "warehouseParcels": {
+            "type": "integer"
           }
         },
         "required": [
           "claims",
-          "unpaidShipments"
+          "unpaidShipments",
+          "warehouseParcels"
         ]
       },
       "Notification": {
