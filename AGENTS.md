@@ -34,7 +34,6 @@ This application owns customers, staff, selling prices, procurement bills, custo
 | `src/admin/` | Admin frontend SPA: `App.tsx` (routes), `AdminRoot.tsx`, `pages/`, `components/`, `lib/` (api, auth, brand, download, i18n, utils), `locales/`, `shared/`, `auth/` |
 | `src/domain/` | Testable pricing, money, permission, status, procurement, and sync rules; `src/domain/site.ts` centralizes server-generated page URLs (`sharedAppRoutes`, `authActionUrls`, `paymentReturnUrls`, `purchaseReturnUrls`, `staffInviteUrl`) |
 | `src/types/{api,operations,admin-packages}.ts`, `src/mocks/` | Types and sample data shared with the API Worker (imported by `server/`); changes must consider both sides |
-| `mobile/` | Flutter customer app (shopping-first iOS / Android client of the public API); see `docs/mobile/plan.md` and `mobile/README.md`. Own toolchain, not part of the npm build |
 | `server/index.ts`, `server/admin.ts` | Public/customer API, admin API, middleware, and Cron entrypoints |
 | `server/data.ts` | Customer forwarding and account reads, writes, and orchestration |
 | `server/purchase*.ts`, `server/shopping*.ts`, `server/cart-*.ts`, `server/manual-purchase.ts`, `server/operations.ts`, `server/product-*.ts` | Product search/cache/categories/pricing, unified cart, catalog & manual purchase orders, procurement Stripe checkout, and fulfillment polling |
@@ -142,15 +141,9 @@ Applies to `src/app` (excluding `admin/`), `src/{assets,components,config,conten
 - Type-checked with `tsconfig.admin.json`; ESLint and Prettier exclude `src/admin` by default—do not bulk-format it.
 - Calls the API via `src/admin/lib/api.ts`; shared types with `server/` live in `src/types/` and `src/domain/`.
 
-## Customer App (`mobile/`)
+## Customer App (separate repo)
 
-Flutter app for customers (plan: `docs/mobile/plan.md`, setup: `mobile/README.md`). It only calls the public/customer API; it never talks to HioBuy and never computes authoritative prices. Does not use the storefront's `next-intl` or admin code.
-
-- Flutter runs **only through FVM from inside `mobile/`** (`fvm flutter ...`, `fvm dart ...`), pinned in `mobile/.fvmrc`. Never use or modify a global Flutter / Dart SDK, and do not bump the pinned version without approval. CI reads the same `.fvmrc`.
-- Commands (from `mobile/`): `fvm flutter pub get`; `OPENAPI_OFFLINE=1 tool/gen_api.sh` (regenerate `lib/gen/` from the snapshot); `fvm dart run build_runner build -d`; `fvm flutter analyze`; `fvm flutter test`; `fvm dart run tool/check_l10n.dart`; `fvm dart format --output=none --set-exit-if-changed lib test tool`; run with `fvm flutter run` (local API by default; `--dart-define=ENV=prod` for production; debug builds also have an in-app environment switcher in the Me tab). No config files: environments live in `mobile/lib/app/env.dart`.
-- `lib/gen/` (API client) is generated, gitignored and must not be edited; the OpenAPI snapshot `mobile/tool/openapi.json` **is** committed. A change to customer-facing endpoints or their schemas (`server/client-api/**`, public routes in `server/index.ts`) must update the snapshot in the same PR (`tool/gen_api.sh` against `npm run dev:api`); the `spec-drift` job in `.github/workflows/mobile.yml` fails otherwise.
-- Copy lives in `mobile/assets/l10n/*.json` (English source keys, 12 locales, `'…'.tr()` with literal keys). Add every new key to all 12 files; `tool/check_l10n.dart` enforces it (`tool/extract_l10n.dart` appends new keys to `en.json`).
-- Never commit `mobile/build/`, `.dart_tool/`, or real release configs / signing material.
+The Flutter customer app lives in its own repository (`storefront-app`, a sibling folder locally). It only calls the public/customer API and keeps a committed OpenAPI snapshot (`tool/openapi.json`) generated from `/api/openapi.json`. When changing customer-facing endpoints or their schemas (`server/client-api/**`, public routes in `server/index.ts`), keep them backward compatible for released app versions and tell the app repo to refresh its snapshot; this repo no longer runs a spec-drift check.
 
 ## Database & Generated Files
 
@@ -164,7 +157,6 @@ Flutter app for customers (plan: `docs/mobile/plan.md`, setup: `mobile/README.md
 
 - For documentation-only changes, verify content, paths, and diffs—running a build is not required.
 - For TypeScript / React changes, run `npm run typecheck`; for storefront changes (`src/app`, storefront directories), also run `npm run lint`; for domain or server behavior changes, run relevant tests (`npm test`); for routing, dependency, build-config, or cross-layer changes, run `npm run build`.
-- For `mobile/` changes, from `mobile/` run `fvm flutter analyze`, `fvm flutter test`, `fvm dart run tool/check_l10n.dart` and the `dart format` check (the `mobile` CI workflow runs the same); regenerate `lib/gen/` first if `tool/openapi.json` changed.
 - Add meaningful tests when creating or modifying pricing, permission, status, or sync rules. Cover duplicate requests, concurrency conflicts, retries, or crash recovery in money and sync fixes, adding database integration tests where needed rather than testing pure helpers alone.
 - Run Vitest via `vitest.config.ts`—never load `vite.config.ts` with Cloudflare plugins. Do not write brittle tests that merely mirror trivial styling or copy changes.
 - When possible, inspect real pages for UI changes across narrow viewports and loading / empty / error states. If a check cannot be run, explain why rather than claiming it passed.

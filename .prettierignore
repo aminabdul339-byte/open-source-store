@@ -26,4 +26,3 @@ vitest.config.ts
 wrangler.jsonc
 tsconfig.node.json
 tsconfig.worker.json
-mobile
