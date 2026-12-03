@@ -38,7 +38,8 @@ import {
 import { LOCALE_HTML_LANG } from "@/lib/locale";
 import { usePriceConvert } from "@/lib/store/common";
 import { cn, copyToClipboard, formatOrderStatus } from "@/lib/utils";
-import { getGoodsLink } from "@/lib/procurement/purchase";
+import { procurementChannel } from "@/lib/procurement/catalog";
+import { purchaseProductHref } from "@/lib/procurement/purchase";
 import { useLocaleStore } from "@/stores/locale-store";
 import dayjs from "dayjs";
 import {
@@ -79,6 +80,7 @@ type OrderDetail = Omit<
 > & {
   id: string;
   skus: (Omit<OrderSku, "id" | "price" | "amount"> & {
+    product_href?: string;
     id: string;
     price?: number;
   })[];
@@ -142,6 +144,7 @@ async function loadOrderDetail(id: string): Promise<OrderDetail> {
   const order = await getProcurementPurchaseOrder(id);
   const bill = getPurchaseBill(order);
   const progress = progressStatus[order.stage];
+  const channel = procurementChannel(order.platform);
   return {
     id: order.id,
     order_sn: order.number,
@@ -167,7 +170,10 @@ async function loadOrderDetail(id: string): Promise<OrderDetail> {
       requirement_images: (item.attachments ?? []).map((attachment) =>
         getProcurementPurchaseOrderAttachmentUrl(order.id, attachment.id),
       ),
-      platform_url: item.sourceUrl ?? undefined,
+      product_href:
+        channel && item.productId
+          ? purchaseProductHref(channel, item.productId, item.name)
+          : undefined,
       sku_info: {
         sku_img: item.imageUrl ?? undefined,
         specs: item.variantLabel
@@ -1047,10 +1053,10 @@ function OrderDetailClient({ orderId }: { orderId: string }) {
                 >
                   <div className="flex gap-3">
                     <div
-                      className="h-20 w-20 shrink-0 cursor-pointer overflow-hidden rounded-lg bg-gray-100"
+                      className={`h-20 w-20 shrink-0 ${sku.product_href ? "cursor-pointer" : ""} overflow-hidden rounded-lg bg-gray-100`}
                       onClick={() =>
-                        sku.platform_url &&
-                        router.push(getGoodsLink(sku.platform_url, sku.name))
+                        sku.product_href &&
+                        router.push(sku.product_href)
                       }
                     >
                       <img
@@ -1066,10 +1072,10 @@ function OrderDetailClient({ orderId }: { orderId: string }) {
                     </div>
                     <div className="min-w-0 flex-1">
                       <div
-                        className="cursor-pointer"
+                        className={`${sku.product_href ? "cursor-pointer" : ""}`}
                         onClick={() =>
-                          sku.platform_url &&
-                          router.push(getGoodsLink(sku.platform_url, sku.name))
+                          sku.product_href &&
+                          router.push(sku.product_href)
                         }
                       >
                         <p className="line-clamp-2 text-sm font-medium text-[#333333]">
@@ -1176,10 +1182,10 @@ function OrderDetailClient({ orderId }: { orderId: string }) {
                   >
                     <div className="flex gap-2">
                       <div
-                        className="h-25 w-25 shrink-0 cursor-pointer overflow-hidden rounded-md"
+                        className={`h-25 w-25 shrink-0 ${sku.product_href ? "cursor-pointer" : ""} overflow-hidden rounded-md`}
                         onClick={() =>
-                          sku.platform_url &&
-                          router.push(getGoodsLink(sku.platform_url, sku.name))
+                          sku.product_href &&
+                          router.push(sku.product_href)
                         }
                       >
                         <img
@@ -1195,12 +1201,10 @@ function OrderDetailClient({ orderId }: { orderId: string }) {
                       </div>
                       <div className="w-[235px]">
                         <div
-                          className="cursor-pointer"
+                          className={`${sku.product_href ? "cursor-pointer" : ""}`}
                           onClick={() =>
-                            sku.platform_url &&
-                            router.push(
-                              getGoodsLink(sku.platform_url, sku.name),
-                            )
+                            sku.product_href &&
+                            router.push(sku.product_href)
                           }
                         >
                           <p className="line-clamp-2 text-xs font-medium text-[#333333]">

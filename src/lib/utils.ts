@@ -216,9 +216,10 @@ export function parseProductTitleFromPathSlug(segment: string): string {
 }
 /** 商品 id：数字、字母、下划线、中划线 */
 const ID_PATTERN = /^[\w-]+$/;
+const poizonHosts = ["poizon.com", "poizonresell.com", "dewu.com", "dw4.co"];
 /**
  * 从常见站外商品详情 URL 解析 num_iid 与站内路径用平台段（与 GoodsApi /product/{platform}/… 一致）。
- * 短链、需跳转的链接无法解析时返回 null。
+ * 已识别平台的短链可能没有 num_iid，由后端解析。
  */
 export function parseGoodsExternalUrl(detailUrl: string): {
   num_iid: string;
@@ -236,6 +237,10 @@ export function parseGoodsExternalUrl(detailUrl: string): {
   const host = url.hostname.toLowerCase().replace(/^www\./, "");
   const path = url.pathname;
   const q = url.searchParams;
+  if (poizonHosts.some((domain) => host === domain || host.endsWith(`.${domain}`))) {
+    const id = q.get("dwSpuId");
+    return { num_iid: id && ID_PATTERN.test(id) ? id : "", api_type: "poizon" };
+  }
   // 1688：/offer/764086668614.html
   if (host.includes("1688.com")) {
     const m = path.match(/\/offer\/([\w-]+)\.html/i);
@@ -334,7 +339,7 @@ export function isExternalGoods(text: string): boolean {
   const embedded = extractFirstHttpUrlFromText(raw);
   if (embedded && parseGoodsExternalUrl(embedded)) return true;
   if (/^https?:\/\//i.test(raw) && parseGoodsExternalUrl(raw)) return true;
-  return false;
+  return parseGoodsExternalUrl(raw)?.api_type === "poizon";
 }
 /**
  * 从外部商品复制文案中解析出首个可提交的详情链接
@@ -345,6 +350,7 @@ export function parserExternalGoodsLink(text: string): string {
   const embedded = extractFirstHttpUrlFromText(raw);
   if (embedded) return embedded;
   if (/^https?:\/\//i.test(raw)) return raw;
+  if (parseGoodsExternalUrl(raw)?.api_type === "poizon") return `https://${raw}`;
   return "";
 }
 /**

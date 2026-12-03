@@ -4,6 +4,7 @@
  */
 "use client";
 import { useTranslations as useUiTranslations } from "next-intl";
+import { purchaseMaxQuantity } from "@/domain/purchase-platform";
 import { useGoods } from "./goods-context";
 import { useState, useMemo, useEffect, useCallback } from "react";
 import { Input } from "@/components/ui/input";
@@ -173,7 +174,8 @@ export function GoodsSKUSelectorClient({
     };
     setTempSelectProps(buildDefault());
   }
-  const maxQty = Math.min(selectedSku?.quantity ?? 999, 999);
+  const cap = purchaseMaxQuantity(goodsInfo?.platform);
+  const maxQty = Math.min(selectedSku?.quantity ?? cap, cap);
   const totalQty = useMemo(() => {
     if (sizeProp) return Object.values(qtyBySku).reduce((a, b) => a + b, 0);
     return qty;
@@ -405,7 +407,7 @@ export function GoodsSKUSelectorClient({
               const sku = getSkuForSizeChild(child);
               const skuKey = sku?.sku_id ?? `${sizeProp.id}:${child.id}`;
               const skuQty = qtyBySku[String(skuKey)] ?? 0;
-              const stock = sku ? Math.min(sku.quantity ?? 999, 999) : 0;
+              const stock = sku ? Math.min(sku.quantity ?? cap, cap) : 0;
               const canIncrease = skuQty < stock;
               const propImg = propsImg[`${sizeProp.id}:${child.id}`];
               return (

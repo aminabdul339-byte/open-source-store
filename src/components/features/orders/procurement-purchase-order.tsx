@@ -4,7 +4,7 @@ import type {
   ProcurementPurchaseOrder,
 } from "@/lib/procurement/types";
 import { procurementChannel } from "@/lib/procurement/catalog";
-import { getGoodsLink, purchaseProductHref } from "@/lib/procurement/purchase";
+import { purchaseProductHref } from "@/lib/procurement/purchase";
 import { useTranslations } from "next-intl";
 
 export function getPurchaseBill(order: ProcurementPurchaseOrder) {
@@ -55,9 +55,7 @@ export function PurchaseOrderItems({
         const href =
           channel && item.productId
             ? purchaseProductHref(channel, item.productId, item.name)
-            : item.sourceUrl
-              ? getGoodsLink(item.sourceUrl, item.name)
-              : undefined;
+            : undefined;
         return (
           <li key={item.id} className="flex items-start gap-3 py-3">
             {item.imageUrl && (

@@ -20,7 +20,7 @@ export function googleErrorMessage(code: string | null): string | null {
   if (!code) return null;
   switch (code) {
     case "account_not_linked":
-      return "This email already has an account. Sign in with your email and password, then link Google under Account.";
+      return "Google sign-in is not available for this account. Sign in with your email and password.";
     case "account_already_linked_to_different_user":
       return "This Google account is already linked to another member.";
     case "email_doesn't_match":

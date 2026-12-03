@@ -5,7 +5,6 @@ import { Button } from "@/components/ui/button";
 import { procurementChannel } from "@/lib/procurement/catalog";
 import {
   purchasePaymentHref,
-  getGoodsLink,
   purchaseProductHref,
 } from "@/lib/procurement/purchase";
 import type { ProcurementPurchaseOrder } from "@/lib/procurement/types";
@@ -81,9 +80,7 @@ export function PurchaseOrderCard({
         const href =
           channel && item.productId
             ? purchaseProductHref(channel, item.productId, item.name)
-            : item.sourceUrl
-              ? getGoodsLink(item.sourceUrl, item.name)
-              : undefined;
+            : undefined;
         const lineCurrency = item.currency || bill?.currency;
         const unitText =
           lineCurrency && item.unitPriceCents != null

@@ -1,4 +1,5 @@
 import type { CartCheckoutRemark } from "@/domain/shopping";
+import { POIZON_SEARCH_LIMIT } from "@/domain/purchase-platform";
 import { localizedText } from "./localized-text";
 import type {
   ProcurementCheckout,
@@ -38,6 +39,7 @@ import type {
   ProcurementExchangeRates,
   ProcurementFavorite,
   ProcurementFavoritesPage,
+  ProcurementImageSearchChannel,
   ProcurementManualCartItem,
   ProcurementManualOrderForm,
   ProcurementMe,
@@ -866,7 +868,10 @@ export async function searchProducts(
     "products/search",
     { ...input },
   );
-  return toProductSearchPage(data, input.language);
+  const result = toProductSearchPage(data, input.language);
+  if (input.channel === "poizon" && data.page * data.pageSize >= POIZON_SEARCH_LIMIT)
+    result.hasMore = false;
+  return result;
 }
 
 export async function searchShopProducts(input: {
@@ -893,7 +898,7 @@ export async function searchShopProducts(input: {
 }
 
 export async function searchProductsByImage(input: {
-  channel: ProcurementProductChannel;
+  channel: ProcurementImageSearchChannel;
   uploadId?: string;
   imageUrl?: string;
   sort?: "PRICE_ASC" | "PRICE_DESC";

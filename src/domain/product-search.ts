@@ -1,9 +1,15 @@
 import { z } from "zod";
+import { POIZON_SEARCH_LIMIT, purchaseChannel } from "./purchase-platform";
 
 const sortTokens = ["PRICE_ASC", "PRICE_DESC", "SALE_QTY_ASC", "SALE_QTY_DESC"] as const;
-/** HioBuy /v1/products/search, OpenAPI 1.0.8 checked 2026-11-12. */
+const poizonUnsupportedFilters = [
+  "sort", "sort_field", "sort_order", "price_start", "price_end", "user_id",
+  "ship_within_hours", "experience_score_level", "product_attrs", "filter",
+  "category_ids", "category_id", "category_id_list", "product_collection_id", "sale_filters", "keyword_translate",
+] as const;
+/** HioBuy /v1/products/search, OpenAPI 1.0.16. */
 export const productSearchInput = z.object({
-  channel: z.enum(["1688", "taobao", "weidian"]),
+  channel: purchaseChannel,
   keyword: z.string().trim().min(1).max(120),
   page: z.number().int().min(1).max(400).default(1),
   page_size: z.number().int().min(1).max(50).default(20),
@@ -30,4 +36,13 @@ export const productSearchInput = z.object({
   }).strict()).max(20).optional().describe("1688 销量区间；上下限按上游契约传字符串。"),
   keyword_translate: z.boolean().optional().describe("1688 关键词翻译开关。"),
 }).strict().refine(value => value.price_start === undefined || value.price_end === undefined || value.price_start <= value.price_end,
-  { message: "Minimum search price must not exceed maximum price.", path: ["price_end"] });
+  { message: "Minimum search price must not exceed maximum price.", path: ["price_end"] })
+  .superRefine((value, ctx) => {
+    if (value.channel !== "poizon") return;
+    for (const field of poizonUnsupportedFilters) {
+      if (value[field] !== undefined) ctx.addIssue({ code: "custom", path: [field], message: "Dewu (POIZON) search does not support this filter." });
+    }
+    if ((value.page - 1) * value.page_size >= POIZON_SEARCH_LIMIT) {
+      ctx.addIssue({ code: "custom", path: ["page"], message: "Dewu (POIZON) page search is limited to the first 1,000 results." });
+    }
+  });

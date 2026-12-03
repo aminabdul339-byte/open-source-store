@@ -49,6 +49,20 @@ beforeAll(async () => {
 afterEach(() => vi.unstubAllGlobals());
 afterAll(async () => { await mf?.dispose(); });
 describe("shopping persistence and checkout", () => {
+  it("rejects Poizon image and seller searches and caps Poizon cart adds and edits", async () => {
+    expect(imageSearchInput.safeParse({ channel: "poizon", image_url: "https://cdn.example.com/item.jpg" }).success).toBe(false);
+    expect(sellerSearchInput.safeParse({ channel: "poizon", shop_id: "shop" }).success).toBe(false);
+    const fetcher = remote();
+    const poizon = { ...input, channel: "poizon", productId: "poizon-product", quantity: 6 };
+    const limit = { code: "POIZON_QUANTITY_LIMIT", message: expect.stringContaining("5"), status: 400 };
+    await expect(addCartItem(db, token, actor.id, poizon)).rejects.toMatchObject(limit);
+    expect(fetcher).not.toHaveBeenCalled();
+    const row = await addCartItem(db, token, actor.id, { ...poizon, quantity: 4 });
+    await expect(updateCartItem(db, token, actor.id, row.id, { quantity: 6, version: row.version })).rejects.toMatchObject(limit);
+    expect(fetcher).toHaveBeenCalledOnce();
+    expect(await updateCartItem(db, token, actor.id, row.id, { quantity: 5, version: row.version })).toMatchObject({ quantity: 5 });
+    await removeShopping(db, actor.id, "cart", row.id);
+  });
   it("deduplicates concurrent adds, protects ownership, and rejects stale updates", async () => {
     remote();
     const rows = await Promise.all([addCartItem(db, token, actor.id, input), addCartItem(db, token, actor.id, input)]);

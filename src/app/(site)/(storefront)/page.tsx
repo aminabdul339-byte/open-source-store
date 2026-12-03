@@ -11,8 +11,8 @@ const services = [
     icon: "purchasing",
     title: "Professional Purchasing",
     description:
-      "One-stop shopping on 1688, Taobao and Weidian DIY orders supported",
-    mobileDescription: "1688, Taobao and Weidian DIY orders supported",
+      "Shop 1688, Taobao, Weidian and Dewu (POIZON) in one place DIY orders supported",
+    mobileDescription: "1688, Taobao, Weidian and Dewu (POIZON) DIY orders supported",
   },
   {
     icon: "forwarding",

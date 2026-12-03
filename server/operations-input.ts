@@ -1,15 +1,16 @@
 import { z } from "zod";
 import { AppError } from "./errors";
+import { POIZON_MAX_LINES, POIZON_MAX_QUANTITY, POIZON_ORDER_LIMIT_MESSAGE, standardPurchasePlatforms } from "../src/domain/purchase-platform";
 export const dateInput = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(value => {
   const time = Date.parse(`${value}T00:00:00Z`);
   return Number.isFinite(time) && new Date(time).toISOString().slice(0, 10) === value;
 }, "Invalid calendar date.");
 const cents = z.number().int().min(0).max(99_999_999);
 export const orderInput = z.object({
-  id: z.string().uuid(), customerId: z.string().min(1).max(128), platform: z.enum(["1688", "Taobao", "Weidian"]),
+  id: z.string().uuid(), customerId: z.string().min(1).max(128), platform: z.enum(Object.values(standardPurchasePlatforms)),
   shippingCents: cents,
   items: z.array(z.object({ name: z.string().trim().min(1).max(120), sku: z.string().trim().min(1).max(120), quantity: z.number().int().min(1).max(999), unitPriceCents: cents.min(1) }).strict()).min(1).max(20),
-}).strict();
+}).strict().refine(v => v.platform !== standardPurchasePlatforms.poizon || (v.items.length === POIZON_MAX_LINES && v.items[0].quantity <= POIZON_MAX_QUANTITY), POIZON_ORDER_LIMIT_MESSAGE);
 export const noteInput = z.object({ id: z.string().uuid(), text: z.string().trim().min(1).max(1000), kind: z.enum(["internal", "resolution"]) }).strict();
 export const versionInput = z.object({ version: z.number().int().positive() }).strict();
 const decimal = z.number().min(0).max(999999).refine(v => Math.abs(v * 100 - Math.round(v * 100)) < 0.000001, "Use at most two decimal places.");

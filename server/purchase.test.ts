@@ -43,7 +43,7 @@ function fakeRemote(overrides:Record<string,unknown>={}){
     return new Response(JSON.stringify(value),{status:path.endsWith("/create")?201:200,headers:{"Content-Type":"application/json"}});
   });vi.stubGlobal("fetch",fetcher);return fetcher;
 }
-async function makeOrder(channel:"1688"|"weidian"="1688"){
+async function makeOrder(channel:"1688"|"weidian"|"poizon"="1688"){
   const q=await previewPurchase(db,token,actor.id,{...input,channel});
   return createPurchase(db,actor,actor.id,{id:crypto.randomUUID(),quoteId:q.id});
 }
@@ -63,6 +63,72 @@ beforeAll(async()=>{
 },30000);
 afterEach(()=>vi.unstubAllGlobals());afterAll(async()=>{await mf?.dispose();});
 describe("HioBuy purchase contracts",()=>{
+  it("accepts one Poizon SKU with up to five units", () => {
+    const poizon = { ...input, channel: "poizon" };
+    expect(purchasePreviewInput.safeParse({ ...poizon, lines: [{ ...input.lines[0], quantity: 5 }] }).success).toBe(true);
+    for (const lines of [[], [{ ...input.lines[0], quantity: 0 }], [{ ...input.lines[0], quantity: 6 }], [...input.lines, { ...input.lines[0], spec_id: "second" }]]) {
+      expect(purchasePreviewInput.safeParse({ ...poizon, lines }).success).toBe(false);
+    }
+  });
+
+  it("uses Poizon warehouse mode and standard pay, cancel, and logistics requests", async () => {
+    const remoteId = crypto.randomUUID();
+    const overrides = {
+      "/v1/orders/create": { success: true, order_id: remoteId, order: { total: money(2200) } },
+      "/v1/orders/detail": { order: { order_id: remoteId, payment_status: "unpaid", total: money(2401) } },
+      "/v1/orders/logistics/trace": { tracking: { channel: "poizon", order_id: remoteId, packages: [] } },
+    };
+    const fetcher = fakeRemote(overrides);
+    const order = await makeOrder("poizon");
+    expect(order).toMatchObject({ platform: "Poizon", orderType: "standard" });
+    await payPurchaseBill(db, actor, order.id);
+    expect(await performPurchaseAction(db, token, actor, order.id, "create")).toMatchObject({ state: "created", paymentStatus: "unpaid" });
+    const requests = (action: string) => fetcher.mock.calls.filter(([url]) => String(url).endsWith(`/orders/${action}`)).map(([, init]) => JSON.parse(String(init?.body)));
+    expect(requests("create")[0]).toMatchObject({ channel: "poizon", receiver: { district: "Test" } });
+    for (const body of [...requests("preview"), ...requests("create")]) expect(body.receiver).not.toHaveProperty("email");
+    await expect(performPurchaseAction(db, token, actor, order.id, "pay")).rejects.toThrow("Customer receipts do not cover");
+    overrides["/v1/orders/detail"].order.total = money(2200);
+    await expect(performPurchaseAction(db, token, actor, order.id, "pay", undefined, 2199)).rejects.toThrow("confirmed payment limit");
+    expect(requests("pay")).toHaveLength(0);
+    expect(await performPurchaseAction(db, token, actor, order.id, "pay", undefined, 2200)).toMatchObject({ paymentStatus: "paid" });
+    const remoteRequest = { channel: "poizon", order_id: remoteId, response_format: "standard" };
+    expect(requests("pay")).toEqual([remoteRequest]);
+    expect(await domesticPurchaseTracking(db, actor.id, order.id, { HIOBUY_API_TOKEN: token })).toMatchObject({ trackingStatus: "empty", channel: "poizon" });
+    expect(requests("logistics/trace")).toEqual([remoteRequest]);
+    await expect(performPurchaseAction(db, token, actor, order.id, "cancel")).rejects.toThrow("Enter a cancellation reason");
+    await performPurchaseAction(db, token, actor, order.id, "cancel", "Customer cancellation");
+    expect(requests("cancel")).toEqual([remoteRequest]);
+    const [attempt] = await db.select().from(purchaseAttempts).where(sql`order_id=${order.id} AND action='cancel'`);
+    expect(JSON.parse(attempt.request).cancel_reason).toBe("Customer cancellation");
+  });
+
+  it("keeps a Poizon create with ambiguous amounts under review and blocks pay", async () => {
+    const fetcher = fakeRemote({
+      "/v1/orders/create": { success: true, order_id: crypto.randomUUID(), currency: "CNY", payment: 2100, shipping: 100 },
+    });
+    const order = await makeOrder("poizon");
+    await payPurchaseBill(db, actor, order.id);
+    expect(await performPurchaseAction(db, token, actor, order.id, "create")).toMatchObject({ state: "review_required", remoteCostCnyCents: null });
+    await expect(performPurchaseAction(db, token, actor, order.id, "pay")).rejects.toMatchObject({ code: "PURCHASE_CONFLICT" });
+    expect(fetcher.mock.calls.some(([url]) => String(url).endsWith("/pay"))).toBe(false);
+  });
+
+  it.each(["create", "detail"] as const)("never pays a Poizon order reported paid by %s", async (reportedBy) => {
+    const remoteId = crypto.randomUUID();
+    const detail = { order: { order_id: remoteId, payment_status: "paid", total: money(2200) } };
+    const fetcher = fakeRemote({
+      "/v1/orders/create": { success: true, order_id: remoteId, order: { total: money(2200) }, ...(reportedBy === "create" ? { payment_status: "paid" } : {}) },
+      "/v1/orders/detail": detail,
+    });
+    const order = await makeOrder("poizon");
+    await payPurchaseBill(db, actor, order.id);
+    await performPurchaseAction(db, token, actor, order.id, "create");
+    await expect(performPurchaseAction(db, token, actor, order.id, "pay")).rejects.toMatchObject({ code: "PURCHASE_CONFLICT" });
+    expect((await db.select().from(procurementRemote).where(eq(procurementRemote.orderId, order.id)))[0].paymentStatus).toBe("paid");
+    detail.order.payment_status = "unpaid";
+    await expect(performPurchaseAction(db, token, actor, order.id, "pay")).rejects.toMatchObject({ code: "PURCHASE_CONFLICT" });
+    expect(fetcher.mock.calls.some(([url]) => String(url).endsWith("/pay"))).toBe(false);
+  });
   async function parcelOrder() {
     fakeRemote(); const order = await makeOrder();
     await payPurchaseBill(db, actor, order.id);

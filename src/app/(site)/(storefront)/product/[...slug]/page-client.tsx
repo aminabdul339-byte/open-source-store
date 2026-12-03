@@ -27,6 +27,7 @@ import { useProcurementFavorite } from "@/hooks/use-procurement-favorite";
 import { useProcurementProductView } from "@/hooks/use-procurement-product-view";
 import { getSpuDisplayPrice } from "@/lib/product/cart-payload";
 import { getErrorMessage } from "@/lib/error-message";
+import { POIZON_MAX_LINES, POIZON_ORDER_LIMIT_MESSAGE, purchaseMaxQuantity } from "@/domain/purchase-platform";
 import {
   procurementShopBrowsable,
   procurementShopPath,
@@ -114,6 +115,7 @@ const PurchasePLATFORM_IMAGES: Record<string, string> = {
   "1688": "/assets/images/common/1688.png",
   taobao: "/assets/images/common/taobao.png",
   weidian: "/assets/images/common/weidian.png",
+  poizon: "/assets/images/common/poizon.png",
 };
 function PurchaseRemarkEditor() {
   const t = useTranslations();
@@ -277,7 +279,8 @@ function ProductContent({ product }: { product?: ProcurementProduct }) {
   const channel = product?.channel;
   const purchaseShop = product?.shop;
   const purchaseShopId = purchaseShop?.id?.trim() ?? "";
-  const purchaseShopDisplayName = purchaseShop?.name?.trim() ?? "";
+  const purchaseShopDisplayName =
+    purchaseShop?.name?.trim() || (channel === "poizon" ? t("Dewu (POIZON)") : "");
   // Only platforms with a shop listing API get an "Enter Store" entry.
   const purchaseShopHref = !procurementShopBrowsable(channel)
     ? null
@@ -509,6 +512,7 @@ function ProductContent({ product }: { product?: ProcurementProduct }) {
   const selectionQuantity = actionsSelection.totalQty ?? 0;
   const selectedLines = useMemo(() => {
     if (!product) return [];
+    const cap = purchaseMaxQuantity(product.channel);
     return product.variants.flatMap(({ skuId, stock }) => {
       const quantity = actionsSelection.sizeProp
         ? (actionsSelection.qtyBySku?.[skuId] ?? 0)
@@ -517,7 +521,7 @@ function ProductContent({ product }: { product?: ProcurementProduct }) {
           : 0;
       return Number.isInteger(quantity) &&
         quantity > 0 &&
-        quantity <= Math.min(stock ?? 999, 999)
+        quantity <= Math.min(stock ?? cap, cap)
         ? [{ id: product.id, spec_id: skuId, quantity }]
         : [];
     });
@@ -534,8 +538,9 @@ function ProductContent({ product }: { product?: ProcurementProduct }) {
     : product && initialVariant
       ? [{ id: product.id, spec_id: initialVariant.skuId, quantity: 1 }]
       : [];
+  const buyNowLineLimit = channel === "poizon" ? POIZON_MAX_LINES : 20;
   const quoteKey =
-    hasSession && channel && quoteLines.length && quoteLines.length <= 20
+    hasSession && channel && quoteLines.length && quoteLines.length <= buyNowLineLimit
       ? JSON.stringify(quoteLines)
       : null;
   const loadQuote = useCallback(
@@ -571,6 +576,10 @@ function ProductContent({ product }: { product?: ProcurementProduct }) {
 
   async function submitPurchase(buyNow: boolean) {
     if (!product || !selectedLines.length || submitting.current) return;
+    if (buyNow && selectedLines.length > buyNowLineLimit) {
+      if (channel === "poizon") toast.error(t(POIZON_ORDER_LIMIT_MESSAGE));
+      return;
+    }
     submitting.current = true;
     actionsSetSubmitLoading(true);
     const source = window.location.pathname + window.location.search;
@@ -671,7 +680,7 @@ function ProductContent({ product }: { product?: ProcurementProduct }) {
     if (
       !actionsCanAdd ||
       !selectedLines.length ||
-      (redirectToCommit && selectedLines.length > 20)
+      (redirectToCommit && channel !== "poizon" && selectedLines.length > buyNowLineLimit)
     )
       return;
     actionsProxyIntro.runWithIntro(() => void submitPurchase(redirectToCommit));
@@ -957,7 +966,7 @@ function ProductContent({ product }: { product?: ProcurementProduct }) {
         <div className="mb-2 hidden items-center gap-2 md:flex">
           <img
             src={purchaseLogoUrl}
-            alt=""
+            alt={channel === "poizon" ? t("Dewu (POIZON)") : ""}
             className="h-6 w-6 shrink-0 rounded object-contain"
           />
           <span className="min-w-0 truncate text-sm font-bold">
@@ -1048,7 +1057,7 @@ function ProductContent({ product }: { product?: ProcurementProduct }) {
         >
           <img
             src={purchaseLogoUrl}
-            alt=""
+            alt={channel === "poizon" ? t("Dewu (POIZON)") : ""}
             className="h-6 w-6 shrink-0 rounded object-contain"
           />
           <span className="min-w-0 flex-1 truncate text-sm font-bold">
@@ -1275,8 +1284,8 @@ function ProductContent({ product }: { product?: ProcurementProduct }) {
                   }
                   disabled={
                     actionsActionDisabled ||
-                    (actionsSkuSheetAction === "buyNow" &&
-                      selectedLines.length > 20)
+                    (actionsSkuSheetAction === "buyNow" && channel !== "poizon" &&
+                      selectedLines.length > buyNowLineLimit)
                   }
                   className="bg-primary hover:bg-primary/90 h-12 w-full rounded-full text-base font-semibold"
                 >
@@ -1431,7 +1440,7 @@ function ProductContent({ product }: { product?: ProcurementProduct }) {
               onClick={() => actionsHandleAddCart(true)}
               disabled={
                 actionsActionDisabled ||
-                (!actionsIsMobile && selectedLines.length > 20)
+                (!actionsIsMobile && channel !== "poizon" && selectedLines.length > buyNowLineLimit)
               }
               className="bg-primary hover:bg-primary/90 h-11 min-w-0 gap-1 rounded-full px-4 text-sm font-semibold"
             >

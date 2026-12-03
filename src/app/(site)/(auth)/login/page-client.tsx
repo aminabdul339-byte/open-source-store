@@ -468,7 +468,11 @@ export default function PageClient() {
             className="bg-destructive/10 text-destructive rounded-lg px-4 py-3 text-sm"
             role="alert"
           >
-            {t("Could not complete sign-in Please try again")}
+            {searchParams.get("error") === "account_not_linked"
+              ? t(
+                  "Google sign-in is not available for this account Please sign in with your email and password",
+                )
+              : t("Could not complete sign-in Please try again")}
           </p>
         ) : verificationError ? (
           <p
@@ -593,12 +597,19 @@ export default function PageClient() {
             type="button"
             onClick={handleGoogleSignIn}
             disabled={googleLoading || loading || securityLoading}
-            className="border-primary text-primary flex h-12 w-full items-center justify-center rounded-lg border font-bold transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex h-12 w-full items-center justify-center gap-2.5 rounded-lg border border-[#DADCE0] bg-white px-3 text-sm font-medium text-[#1F1F1F] transition-colors hover:bg-[#F8F9FA] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {googleLoading ? (
               <Spinner className="h-6 w-6" />
             ) : (
-              t("Continue with Google")
+              <>
+                <img
+                  src="/assets/images/login/google.svg"
+                  alt=""
+                  className="size-5 shrink-0"
+                />
+                <span>{t("Continue with Google")}</span>
+              </>
             )}
           </button>
         ) : null}

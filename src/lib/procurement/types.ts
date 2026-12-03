@@ -335,7 +335,8 @@ export interface ProcurementProductCategoryList {
   total: number;
 }
 
-export type ProcurementProductChannel = "1688" | "taobao" | "weidian";
+export type ProcurementImageSearchChannel = "1688" | "taobao" | "weidian";
+export type ProcurementProductChannel = ProcurementImageSearchChannel | "poizon";
 
 export interface ProcurementDisplayPrice {
   currency: "CNY";

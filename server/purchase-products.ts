@@ -3,6 +3,7 @@ import { productDisplayPrice, productDisplayTiers } from "../src/domain/product-
 import type { ProductPolicy } from "../src/domain/product-pricing";
 import { cartSnapshot } from "../src/domain/cart-display";
 import { record, stringId } from "../src/domain/purchase";
+import { POIZON_SEARCH_LIMIT } from "../src/domain/purchase-platform";
 import { callProcurement, requireProcurementResult } from "./services/hiobuy/procurement";
 import { AppError } from "./errors";
 const textMap=(value:unknown)=>Object.fromEntries(Object.entries(record(value)).filter(([,v])=>typeof v==="string"));
@@ -34,7 +35,14 @@ export async function queryProducts(token:string,operation:"search"|"detail"|"pa
     const item = publicProduct(value, String(input.channel));
     return { ...item, price: productDisplayPrice(record(value).price, policy) };
   });
-  return {items,page:Number.isSafeInteger(data.page)&&Number(data.page)>0?data.page:input.page,pageSize:Number.isSafeInteger(data.page_size)&&Number(data.page_size)>0?data.page_size:input.page_size,total:typeof data.total==="number"?data.total:null};
+  const page = Number.isSafeInteger(data.page) && Number(data.page) > 0 ? data.page : input.page;
+  const pageSize = Number.isSafeInteger(data.page_size) && Number(data.page_size) > 0 ? data.page_size : input.page_size;
+  const total = typeof data.total === "number" ? data.total : null;
+  if (operation === "search" && input.channel === "poizon") {
+    const remaining = POIZON_SEARCH_LIMIT - (Number(page) - 1) * Number(pageSize);
+    return { items: items.slice(0, Math.max(0, remaining)), page, pageSize, total: total === null ? null : Math.min(total, POIZON_SEARCH_LIMIT) };
+  }
+  return {items,page,pageSize,total};
 }
 
 /** Customer-safe product plus private pricing metadata, persisted only inside cart storage. */

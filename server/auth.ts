@@ -11,6 +11,7 @@ import { createEmailService } from "./services/email";
 import { ensureAccountRows } from "./account";
 import { assertSessionAllowed } from "./account-closure";
 import { emailBrand } from "./business";
+import { accountLinking, assertGoogleLinkAllowed } from "./google-linking";
 import { enqueueSecurityEmail } from "./email/mailer";
 import { allocateNumber } from "./numbering";
 import { assertTurnstile, googleCredentials, hiobuyPay2faRequired } from "./platform";
@@ -111,11 +112,7 @@ export async function createAuth(env: WorkerBindings, db: Database, request: Req
     },
     socialProviders: google.enabled ? { google: { clientId: google.clientId, clientSecret: google.clientSecret, prompt: "select_account" } } : undefined,
     account: {
-      accountLinking: {
-        enabled: true,
-        disableImplicitLinking: true,
-        allowUnlinkingAll: false,
-      },
+      accountLinking,
     },
     user: {
       additionalFields: {
@@ -165,6 +162,13 @@ export async function createAuth(env: WorkerBindings, db: Database, request: Req
       }),
     },
     databaseHooks: {
+      account: {
+        create: {
+          before: async (record) => {
+            await assertGoogleLinkAllowed(db, record);
+          },
+        },
+      },
       session: {
         create: {
           before: async (record) => {

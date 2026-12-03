@@ -6,10 +6,17 @@ export function procurementChannel(
   const value = String(platform ?? "")
     .trim()
     .toLowerCase();
-  if (value === "1688" || value === "taobao" || value === "weidian") {
+  if (value === "1688" || value === "taobao" || value === "weidian" || value === "poizon") {
     return value;
   }
 }
+
+export const procurementPlatformLabels = {
+  "1688": "1688",
+  taobao: "Taobao",
+  weidian: "Weidian",
+  poizon: "Dewu (POIZON)",
+} as const satisfies Record<ProcurementProductChannel, string>;
 
 /** Platforms whose shop listings `products/seller/search` supports. */
 export function procurementShopBrowsable(

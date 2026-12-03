@@ -26,11 +26,11 @@ const highlights = [
 const reasons = [
   {
     icon: "platforms",
-    stat: "3 platforms",
+    stat: "4 platforms",
     title: "One place to buy",
     description:
-      "Search Taobao, 1688 and Weidian, paste any product link, or search with a photo",
-    mobileDescription: "Taobao, 1688 and Weidian, by link, keyword or photo",
+      "Search four marketplaces by keyword or link, or use a photo for Taobao, 1688 and Weidian",
+    mobileDescription: "Find products across four marketplaces by link or keyword",
   },
   {
     icon: "qc",

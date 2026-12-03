@@ -17,6 +17,7 @@ import { AppError } from "./errors";
 import { parseInput } from "./operations-input";
 import { readProductPolicy, productPricingSettings } from "./product-billing";
 import { customerPurchaseQuote, pricePurchase, purchaseCreateInput, purchaseDetailPayment, purchasePreviewInput, record, stringId, type PurchaseInput } from "../src/domain/purchase";
+import { purchaseChannel, standardPurchasePlatforms } from "../src/domain/purchase-platform";
 import type { ProductQuote } from "../src/domain/product-pricing";
 import { callProcurement, requireProcurementResult } from "./services/hiobuy/procurement";
 
@@ -39,11 +40,17 @@ function remoteAmount(data: Record<string, unknown>, channel: string) {
     amount = total;
   } else if (record(total).currency === "CNY") {
     amount = record(total).amount;
-  } else if (data.currency === "CNY" && Number.isSafeInteger(data.payment) && Number.isSafeInteger(data.shipping)) {
+  } else if (channel !== "poizon" && data.currency === "CNY" && Number.isSafeInteger(data.payment) && Number.isSafeInteger(data.shipping)) {
     // A 1688 create response itemizes domestic shipping inside the payable total.
     amount = channel === "1688" ? data.payment : Number(data.payment) + Number(data.shipping);
   }
   return Number.isSafeInteger(amount)&&Number(amount)>=0?Number(amount):null;
+}
+function poizonReportedPayment(data: Record<string, unknown>, amount: number | null) {
+  const reported = purchaseDetailPayment(data);
+  if (reported === "paid" || reported === "paid_at") return { paymentStatus: "paid", paidCostCnyCents: amount };
+  if (reported === "conflict") return { paymentStatus: "unknown" };
+  return {};
 }
 async function costCoverage(db: Database, orderId: string, amount: number | null) {
   const bills = await db.select().from(procurementBills).where(eq(procurementBills.orderId, orderId));
@@ -57,6 +64,7 @@ async function receiver(db: Database, customerId: string) {
   const [who, place] = await Promise.all([customer(db,customerId), db.select().from(warehouseLocations).where(eq(warehouseLocations.id,"current"))]);
   const w=place[0];
   if (!w?.syncedAt || !w.recipient || !w.phone || !w.province || !w.city || !w.district || !w.street) throw new AppError("WAREHOUSE_REQUIRED", "Sync a complete HioBuy receiving address first.",409);
+  // Poizon receiver.email selects self-procurement, which pays on create. Use warehouse mode.
   return { name: `${w.recipient} ${who.memberCode}`, mobile:w.phone, province:w.province, city:w.city, district:w.district, address:`${w.street} ${who.memberCode}`, zip:w.postalCode, country:w.country };
 }
 export async function previewPurchase(db: Database, token: string, customerId: string, raw: unknown, verifiedProducts?: ReturnType<typeof publicProduct>[]) {
@@ -112,6 +120,7 @@ export async function preparePurchaseCreation(db: Database, actor: Actor, custom
   await customer(db,customerId);
   const q=(await db.select().from(purchaseQuotes).where(and(eq(purchaseQuotes.id,input.quoteId),eq(purchaseQuotes.customerId,customerId))))[0];
   if(!q)return missing();if(q.expiresAt<=Date.now())conflict("The purchase quote expired. Request a new preview.");
+  const platform = standardPurchasePlatforms[parseInput(purchaseChannel, q.channel)];
   const savedPricing=JSON.parse(q.pricing) as DiscountedQuote;
   if(savedPricing.coupon && input.couponCode && savedPricing.coupon.code!==input.couponCode) conflict("Coupon changed. Request a new preview.");
   const pricing=await applyPurchaseCoupon(db,savedPricing,input.couponCode??savedPricing.coupon?.code),now=Date.now();
@@ -136,7 +145,7 @@ export async function preparePurchaseCreation(db: Database, actor: Actor, custom
   } catch (error) { await discardOrderAttachments(bucket,attachments); throw error; }
   try {
   const statements = [
-      db.insert(procurementOrders).values({id:input.id,number: await allocateNumber(db, "procurement"),customerId,platform: q.channel==="1688"?"1688":q.channel==="taobao"?"Taobao":"Weidian",currency:"CNY",goodsCents:goods,shippingCents:q.costCnyCents-goods,totalCents:q.costCnyCents,requestHash:input.quoteId,createdBy:actor.id,createdAt:now,updatedAt:now}),
+      db.insert(procurementOrders).values({id:input.id,number: await allocateNumber(db, "procurement"),customerId,platform,currency:"CNY",goodsCents:goods,shippingCents:q.costCnyCents-goods,totalCents:q.costCnyCents,requestHash:input.quoteId,createdBy:actor.id,createdAt:now,updatedAt:now}),
       ...chunks(orderItems, 8).map(items => db.insert(procurementItems).values(items)),
       ...chunks(itemDetails, 20).map(items => db.insert(purchaseItemDetails).values(items.map(({uploadIds: _uploadIds,...item})=>item))),
       db.insert(procurementRemote).values({orderId:input.id,quoteId:q.id,channel:q.channel,costCnyCents:q.costCnyCents,updatedAt:now}),
@@ -234,7 +243,8 @@ export async function performPurchaseAction(db: Database, token: string, actor: 
     if (payment === "paid_at" && amount !== null) {
       const [attempt] = await db.select({ request: purchaseAttempts.request }).from(purchaseAttempts)
         .where(and(eq(purchaseAttempts.orderId, id), eq(purchaseAttempts.action, "pay")));
-      const requested = attempt && record(JSON.parse(attempt.request)).pay_amount;
+      const request = attempt && record(JSON.parse(attempt.request));
+      const requested = request?.confirmedPayAmount ?? request?.pay_amount;
       paid = requested == null || requested === amount;
     }
     const reviewPayment = !paid && payment !== "unconfirmed" && r.paymentStatus !== "paid";
@@ -273,24 +283,34 @@ export async function performPurchaseAction(db: Database, token: string, actor: 
   }else{
     if(!r.remoteId||!(r.state==="created"||(action==="cancel"&&r.state==="review_required")))conflict("Only a confirmed remote order can be paid or cancelled.");
     body={channel:r.channel,order_id:r.remoteId,response_format:"standard"};
-    if(action==="cancel"){if(!reason)conflict("Enter a cancellation reason.");body.cancel_reason=reason;}
+    if(action==="cancel"){if(!reason)conflict("Enter a cancellation reason.");if(r.channel!=="poizon")body.cancel_reason=reason;}
     if(action==="pay"){
       if(r.paymentStatus!=="unpaid")conflict("Payment already submitted. Query the order instead of paying again.");
       const detail=requireProcurementResult(await callProcurement(token,"orderDetail",body));
       const remoteOrder=record(detail.order);
       if(stringId(remoteOrder.order_id??remoteOrder.id??detail.order_id)!==r.remoteId)conflict("Remote order identity did not match.");
       const amount=remoteAmount(detail,r.channel);
-      if (purchaseDetailPayment(detail) !== "unconfirmed") conflict("HioBuy reports a payment for this order. Refresh remote status before paying.");
+      if (purchaseDetailPayment(detail) !== "unconfirmed") {
+        if (r.channel === "poizon") {
+          await db.update(procurementRemote).set({ ...poizonReportedPayment(detail, amount), updatedAt: Date.now() })
+            .where(and(eq(procurementRemote.orderId,id),eq(procurementRemote.updatedAt,r.updatedAt),eq(procurementRemote.paymentStatus,"unpaid")));
+        }
+        conflict("HioBuy reports a payment for this order. Refresh remote status before paying.");
+      }
       if(r.channel === "manual" && amount !== r.costCnyCents) conflict("Manual purchase cost or payment state changed. Refresh remote status before paying.");
       if(await costCoverage(db,id,amount)!=="covered")conflict("Customer receipts do not cover the HioBuy cost, or the historical exchange rate is unavailable.");
       if(maxCostCnyCents!==undefined && (amount===null || amount>maxCostCnyCents))conflict("The HioBuy cost exceeds your confirmed payment limit. Review the order before paying.");
       confirmedPayAmount=Number(amount);
-      if(r.channel!=="manual")body.pay_amount=amount;
+      if(r.channel!=="manual" && r.channel!=="poizon")body.pay_amount=amount;
     }
   }
   const attemptId=`purchase-${action}-${crypto.randomUUID()}`,now=Date.now(),expected=action==="create"?"ready":r.state;
+  const attemptRequest = r.channel !== "poizon" ? body
+    : action === "pay" ? { ...body, confirmedPayAmount }
+    : action === "cancel" ? { ...body, cancel_reason: reason }
+    : body;
   const [claimed]=await db.batch([
-    db.insert(purchaseAttempts).select(sql`SELECT ${attemptId},${id},${action},'executing',${JSON.stringify(body)},NULL,${actor.id},${now},${now}
+    db.insert(purchaseAttempts).select(sql`SELECT ${attemptId},${id},${action},'executing',${JSON.stringify(attemptRequest)},NULL,${actor.id},${now},${now}
       WHERE EXISTS (SELECT 1 FROM procurement_remote r JOIN procurement_orders o ON o.id=r.order_id WHERE r.order_id=${id} AND r.state=${expected} AND o.status='draft' AND (${action}<>'pay' OR r.payment_status='unpaid'))
       AND (${action}='cancel' OR NOT EXISTS (SELECT 1 FROM purchase_stripe_payments s JOIN payments p ON p.id=s.id WHERE s.order_id=${id} AND p.risk_status IS NOT NULL))
       AND (${action}='cancel' OR EXISTS (SELECT 1 FROM procurement_bills WHERE order_id=${id} AND status='paid'))`).onConflictDoNothing().returning({id:purchaseAttempts.id}),
@@ -312,12 +332,16 @@ export async function performPurchaseAction(db: Database, token: string, actor: 
       stringId(order.order_id ?? order.id ?? detail.order_id) === remoteId &&
       remoteAmount(detail, r.channel) === confirmedPayAmount && (payment === "paid" || payment === "paid_at");
   }
-  const creationCoverage=action==="create"&&confirmed?await costCoverage(db,id,remoteAmount(data,r.channel)):null;
+  const creationAmount = action === "create" && confirmed ? remoteAmount(data, r.channel) : null;
+  const creationCoverage=action==="create"&&confirmed?await costCoverage(db,id,creationAmount):null;
+  const observedPayment = action === "create" && confirmed && r.channel === "poizon" ? poizonReportedPayment(data, creationAmount) : {};
   const state=action==="create"?(confirmed?(creationCoverage!==null&&creationCoverage!=="covered"?"review_required":"created"):"unknown"):action==="cancel"?"cancel_pending":"created";
   const attemptState=action==="pay"?(settled?"succeeded":"unknown"):confirmed?"succeeded":"unknown";
   await db.batch([
     db.update(purchaseAttempts).set({state:attemptState,result:JSON.stringify(data),updatedAt:Date.now()}).where(and(eq(purchaseAttempts.id,attemptId),eq(purchaseAttempts.state,"executing"))),
-    db.update(procurementRemote).set({state,remoteId:remoteId??r.remoteId,lastResult:JSON.stringify(data),updatedAt:Date.now(),...(action==="pay"?{paymentStatus:settled?"paid":"unknown",...(settled?{paidCostCnyCents:sql`COALESCE(${procurementRemote.paidCostCnyCents}, ${Number(confirmedPayAmount)})`}:{})}:{})}).where(and(eq(procurementRemote.orderId,id),eq(procurementRemote.updatedAt,now),eq(procurementRemote.state,action==="create"?"creating":action==="pay"?"paying":"cancel_pending"))),
+    db.update(procurementRemote).set({state,remoteId:remoteId??r.remoteId,lastResult:JSON.stringify(data),updatedAt:Date.now(),
+      ...observedPayment,
+      ...(action==="pay"?{paymentStatus:settled?"paid":"unknown",...(settled?{paidCostCnyCents:sql`COALESCE(${procurementRemote.paidCostCnyCents}, ${Number(confirmedPayAmount)})`}:{})}:{})}).where(and(eq(procurementRemote.orderId,id),eq(procurementRemote.updatedAt,now),eq(procurementRemote.state,action==="create"?"creating":action==="pay"?"paying":"cancel_pending"))),
   ]);
   return remotePurchaseView(db,id);
 }
@@ -336,7 +360,7 @@ export async function reconcilePurchase(db:Database,token:string,actor:Actor,id:
   const coverage=await costCoverage(db,id,amount);
   const now=Date.now(),entry=audit(actor,"reconcile",id);
   const [changed]=await db.batch([
-    db.update(procurementRemote).set({remoteId,state:coverage==="covered"?"created":"review_required",lastResult:JSON.stringify(result),updatedAt:now}).where(and(eq(procurementRemote.orderId,id),eq(procurementRemote.state,r.state),eq(procurementRemote.updatedAt,r.updatedAt),r.remoteId?eq(procurementRemote.remoteId,r.remoteId):sql`${procurementRemote.remoteId} IS NULL`)).returning({id:procurementRemote.orderId}),
+    db.update(procurementRemote).set({remoteId,state:coverage==="covered"?"created":"review_required",lastResult:JSON.stringify(result),updatedAt:now,...(r.channel === "poizon" && r.paymentStatus !== "paid" ? poizonReportedPayment(result, amount) : {})}).where(and(eq(procurementRemote.orderId,id),eq(procurementRemote.state,r.state),eq(procurementRemote.updatedAt,r.updatedAt),r.remoteId?eq(procurementRemote.remoteId,r.remoteId):sql`${procurementRemote.remoteId} IS NULL`)).returning({id:procurementRemote.orderId}),
     db.update(purchaseAttempts).set({state:"succeeded",result:JSON.stringify(result),updatedAt:now}).where(and(eq(purchaseAttempts.id,attempt.id),sql`EXISTS (SELECT 1 FROM procurement_remote WHERE order_id=${id} AND remote_id=${remoteId} AND updated_at=${now})`)),
     db.insert(auditLogs).select(sql`SELECT ${entry.id},${actor.id},${actor.email},${entry.action},${id},${JSON.stringify({remoteId,reason})},${now} WHERE EXISTS (SELECT 1 FROM procurement_remote WHERE order_id=${id} AND remote_id=${remoteId} AND updated_at=${now})`),
   ]);

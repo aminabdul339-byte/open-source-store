@@ -76,6 +76,12 @@ const SOURCE_TABS = [
     image: "/assets/images/search/weidian.png",
     imageActive: "/assets/images/search/weidian_a.png",
   },
+  {
+    label: "Dewu (POIZON)",
+    value: "poizon",
+    image: "/assets/images/search/poizon.png",
+    imageActive: "/assets/images/search/poizon_a.png",
+  },
 ] as const;
 const PRICE_INPUT_CLASS =
   "h-9 rounded-[9px] border-[#D1D5DB] bg-white px-3 text-sm shadow-none outline-none focus:border-primary focus:ring-0 focus-visible:ring-0 focus-visible:ring-offset-0";
@@ -342,11 +348,16 @@ export function MarketplaceProductSearch() {
   const routeKeyword =
     searchParams?.get("keyword") || getKeywordFromCategoryPath(pathname) || "";
   const routeImg = searchParams?.get("img") || "";
+  const routePlatform =
+    searchParams?.get("platform") === "poizon"
+      ? routeImg ? "1688" : "poizon"
+      : undefined;
   const initialKeyword = routeKeyword;
   const [params, setParams] = useState({
     ...DEFAULT_PARAMS,
     keyword: initialKeyword,
     img: routeImg,
+    platform: routePlatform ?? DEFAULT_PARAMS.platform,
     page_size: Number(pageSize) || 20,
   });
   const [draftPriceStart, setDraftPriceStart] = useState("");
@@ -386,6 +397,8 @@ export function MarketplaceProductSearch() {
       ...previous,
       keyword: nextKeyword,
       img: nextImg,
+      platform: routePlatform ??
+        (nextImg && previous.platform === "poizon" ? "1688" : previous.platform),
       page: 1,
       page_size: Number(pageSize) || 20,
     }));
@@ -427,7 +440,7 @@ export function MarketplaceProductSearch() {
   const fetchList = useCallback(
     async (page: number): Promise<ProductSearchPage> => {
       const req = buildRequestParams(page);
-      const canFilter = req.platform !== "weidian";
+      const canFilter = req.platform !== "weidian" && req.platform !== "poizon";
       const sort = !canFilter
         ? undefined
         : req.sort === "_bid2"
@@ -440,7 +453,7 @@ export function MarketplaceProductSearch() {
       if (req.img) {
         const imageUrl = /^https?:\/\//i.test(req.img) ? req.img : undefined;
         return searchProductsByImage({
-          channel: req.platform,
+          channel: req.platform === "poizon" ? "1688" : req.platform,
           uploadId: imageUrl ? undefined : req.img,
           imageUrl,
           sort,
@@ -710,8 +723,8 @@ export function MarketplaceProductSearch() {
         </div>
       </div>
 
-      <div className="mb-4 flex border-b border-[#e5e5e5]">
-        {SOURCE_TABS.map((tab) => {
+      <div className="mb-4 flex overflow-x-auto border-b border-[#e5e5e5]">
+        {SOURCE_TABS.filter((tab) => !params.img || tab.value !== "poizon").map((tab) => {
           const active = params.platform === tab.value;
           return (
             <button
@@ -720,14 +733,14 @@ export function MarketplaceProductSearch() {
               onClick={() =>
                 setParams((prev) => ({ ...prev, platform: tab.value, page: 1 }))
               }
-              className={`relative flex h-11 items-center gap-1.5 px-6 text-sm transition-colors ${active ? "text-primary" : "hover:text-primary text-[#666666]"}`}
+              className={`relative flex h-11 shrink-0 items-center gap-1.5 px-6 text-sm transition-colors ${active ? "text-primary" : "hover:text-primary text-[#666666]"}`}
             >
               <img
                 src={active ? tab.imageActive : tab.image}
-                alt={tab.label}
+                alt=""
                 className="h-5 w-5"
               />
-              {tab.label}
+              {tab.value === "poizon" ? t(tab.label) : tab.label}
               {active && (
                 <span className="bg-primary absolute start-0 bottom-0 h-0.5 w-full" />
               )}
@@ -736,7 +749,7 @@ export function MarketplaceProductSearch() {
         })}
       </div>
 
-      {params.platform !== "weidian" && (
+      {params.platform !== "weidian" && params.platform !== "poizon" && (
         <>
           <div className="mb-4 hidden items-center justify-between gap-4 md:flex">
             <div className="flex flex-wrap items-center gap-2">

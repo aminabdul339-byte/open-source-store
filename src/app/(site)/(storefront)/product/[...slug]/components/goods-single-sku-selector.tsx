@@ -6,6 +6,7 @@ import { Minus, Plus } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { purchaseMaxQuantity } from "@/domain/purchase-platform";
 import { useGoods } from "./goods-context";
 import type {
   PropChild,
@@ -121,7 +122,8 @@ export function GoodsSingleSkuSelectorClient({
   const selectedSkuKey = selectedSku
     ? String(selectedSku.sku_id ?? selectedSku.spec_id ?? "")
     : "";
-  const maxQty = Math.min(selectedStock ?? 999, 999);
+  const cap = purchaseMaxQuantity(goodsInfo?.platform);
+  const maxQty = Math.min(selectedStock ?? cap, cap);
   const totalQty = quantity > 0 ? quantity : 0;
   const canAdd =
     !!goodsInfo && totalQty >= minQty && totalQty <= maxQty && !!selectedSku;

@@ -6,6 +6,7 @@ import { cartItems } from "./db/schema";
 import { readProductDisplayPolicy as cartPolicy } from "./product-billing";
 export { cartPolicy };
 import { cartDisplay, type CartSnapshot } from "../src/domain/cart-display";
+import { poizonCartGroupKey } from "../src/domain/shopping";
 import type { ProductPolicy } from "../src/domain/product-pricing";
 import { cartProduct } from "./purchase-products";
 
@@ -47,7 +48,7 @@ export async function listCart(db: Database, customerId: string, getToken: () =>
   for (const row of rows) {
     const item = cartItemView(row, policy);
     // Unknown sellers must not be merged or mistaken for a single checkout seller.
-    const key = JSON.stringify([row.channel, item.shop.id ? "shop" : "item", item.shop.id ?? row.id]);
+    const key = row.channel === "poizon" ? poizonCartGroupKey(row.id) : JSON.stringify([row.channel, item.shop.id ? "shop" : "item", item.shop.id ?? row.id]);
     const group = groups.get(key) ?? { type:"standard" as const, key, channel: row.channel, shop: item.shop, items: [], totalQuantity: 0, subtotalCents: 0, priceComplete: true };
     group.items.push(item); group.totalQuantity += item.quantity;
     group.subtotalCents = group.subtotalCents === null || item.subtotalCents === null ? null : group.subtotalCents + item.subtotalCents;

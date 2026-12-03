@@ -45,7 +45,12 @@ interface PromotionImage {
   alt: string;
   link?: string;
 }
-const heroPlatforms = ["Taobao", "1688", "Weidian"] as const;
+const heroPlatforms = [
+  ["Taobao", "taobao"],
+  ["1688", "1688"],
+  ["Weidian", "weidian"],
+  ["Dewu (POIZON)", "poizon"],
+] as const;
 const productGrid =
   "grid grid-cols-2 gap-x-3 gap-y-[18px] md:grid-cols-4 lg:grid-cols-5 lg:gap-x-[18px] lg:gap-y-6";
 const AnnouncementDETAIL_BASE_PATH = "/help-center/info";
@@ -419,10 +424,10 @@ export default function HomePageClient({
               {heroT("Agent")}
             </span>
             <span className="lg:hidden">
-              {heroT("Taobao · 1688 · Weidian")}
+              {heroT("Taobao · 1688 · Weidian · Dewu (POIZON)")}
             </span>
             <span className="hidden lg:inline">
-              {heroT("Buy from Taobao, 1688 & Weidian")}
+              {heroT("Buy from Taobao, 1688, Weidian & Dewu (POIZON)")}
             </span>
           </span>
           <h1 className="text-[30px] leading-[1.08] font-extrabold tracking-[-0.025em] lg:text-[60px] lg:leading-[1.06]">
@@ -482,8 +487,8 @@ export default function HomePageClient({
             </Button>
           </form>
           <div className="mt-1 flex flex-wrap items-center gap-3 text-xs lg:gap-[18px] lg:text-[13px]">
-            <ul className="flex items-center gap-3 lg:gap-[18px]">
-              {heroPlatforms.map((platform) => (
+            <ul className="flex flex-wrap items-center gap-3 lg:gap-[18px]">
+              {heroPlatforms.map(([platform, icon]) => (
                 <li
                   key={platform}
                   className="inline-flex items-center gap-[7px] font-semibold"
@@ -492,7 +497,7 @@ export default function HomePageClient({
                     width={24}
                     height={24}
                     alt={heroT(platform)}
-                    src={`/assets/images/home/${platform.toLowerCase()}.png`}
+                    src={`/assets/images/home/${icon}.png`}
                     className="size-6 lg:size-[22px]"
                   />
                   <span aria-hidden="true" className="hidden lg:inline">

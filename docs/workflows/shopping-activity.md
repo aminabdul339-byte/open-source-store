@@ -1,6 +1,6 @@
 # Client Shop Subscriptions and Browsing History
 
-All endpoints follow Session/Bearer authentication and the `{data,requestId}` protocol; they operate only on the current customer, and clients cannot pass `customerId`. No changes were made to the client frontend.
+All endpoints follow Session/Bearer authentication and the `{data,requestId}` protocol; they operate only on the current customer, and clients cannot pass `customerId`.
 
 | Method & Path | Purpose |
 | --- | --- |
@@ -14,9 +14,9 @@ All endpoints follow Session/Bearer authentication and the `{data,requestId}` pr
 | `DELETE /api/browsing-history/:id` | Delete a single own record |
 | `DELETE /api/browsing-history` | Clear all own records across all platforms |
 
-Pagination `page`/`pageSize` defaults to `1`/`20`, up to 50 items; ordered descending by time and ID, with filtering and pagination performed at the database level. Supports `1688`, `taobao`, and `weidian`.
+Pagination `page`/`pageSize` defaults to `1`/`20`, up to 50 items; ordered descending by time and ID, with filtering and pagination performed at the database level. Supports `1688`, `taobao`, `weidian`, and `poizon`.
 
-Shop subscriptions are local follow records and do not send notifications or enable new-arrival pushes. `shopId` for 1688 uses `seller_open_id` from the existing shop products endpoint, and Weidian uses `shop_id`; Taobao can store a client-known shop ID, though the existing shop products query still does not support Taobao. Names and HTTPS URLs are client display metadata only—they do not imply platform verification, and the server does not fetch the URLs; duplicate subscriptions return the existing record without overwriting display metadata. A unique constraint on customer + platform + shop guarantees concurrent deduplication.
+Shop subscriptions are local follow records and do not send notifications or enable new-arrival pushes. `shopId` for 1688 uses `seller_open_id` from the existing shop products endpoint, and Weidian uses `shop_id`. Taobao and Poizon can store a client-known shop ID. Shop product queries support 1688 and Weidian only. Names and HTTPS URLs are client display metadata only—they do not imply platform verification, and the server does not fetch the URLs; duplicate subscriptions return the existing record without overwriting display metadata. A unique constraint on customer + platform + shop guarantees concurrent deduplication.
 
 Browsing history is not written automatically by normal product detail queries; standalone clients should call the recording endpoint when actually entering a detail page. Uniqueness is enforced on customer + platform + product; repeated reports refresh the last-viewed timestamp without incrementing a view count; timestamps are assigned by the server, and client-supplied timestamps, prices, or product snapshots are not accepted. Insertion and cleanup commit in the same D1 batch, retaining the latest 200 entries across all platforms per customer and automatically pruning older records. The list is a historical display snapshot and is not used for quoting or stock checks; checkout still uses existing preview and payment flows. Deleting or clearing does not affect favorites, subscriptions, cart, or other customers.
 

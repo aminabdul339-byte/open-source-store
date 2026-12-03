@@ -1,7 +1,7 @@
 import { mapLimited } from "./batch-utils";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
-import { cartCheckoutInput, cartPreviewInput } from "../src/domain/shopping";
+import { cartCheckoutInput, cartPreviewInput, poizonCartGroupKey } from "../src/domain/shopping";
 import { customerPurchaseQuote } from "../src/domain/purchase";
 import { manualPurchaseInput, type ManualPurchaseInput } from "../src/domain/manual-purchase";
 import type { CartShop } from "../src/domain/cart-display";
@@ -76,7 +76,8 @@ export async function previewCart(db: Database, token: string | (() => Promise<s
   for (const row of rows) {
     const shop = row.type === "standard" ? products.get(productKey(row))!._cartDisplay.shop : { id: null, name: parseInput(manualPurchaseInput, JSON.parse(row.payload)).sellerName, url: null };
     // No verified seller identity: keep each manual form / ordinary product separate.
-    const key = JSON.stringify([row.channel, row.type, shop.id ? "shop" : "item", shop.id ?? (row.type === "manual" ? row.id : row.productId)]);
+    const key = row.type === "standard" && row.channel === "poizon" ? poizonCartGroupKey(row.id)
+      : JSON.stringify([row.channel, row.type, shop.id ? "shop" : "item", shop.id ?? (row.type === "manual" ? row.id : row.productId)]);
     const partition = partitions.get(key) ?? { rows: [], shop };
     partition.rows.push(row); partitions.set(key, partition);
   }

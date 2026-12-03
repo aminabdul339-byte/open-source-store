@@ -88,6 +88,7 @@ export const PLATFORM_ICON_PATHS = [
   "/assets/images/home/1688.png",
   "/assets/images/home/taobao.png",
   "/assets/images/home/weidian.png",
+  "/assets/images/home/poizon.png",
 ];
 export const MOBILE_MENU_PATHS = new Set([
   "/",
@@ -224,9 +225,13 @@ export function useCommerceHeaderRuntime(props: CommerceHeaderRuntimeProps) {
   );
   const procurementUser = useProcurementSessionStore((state) => state.user);
   const procurementUserId = procurementUser?.id;
+  const memberCode = useProcurementSessionStore(
+    (state) => state.profile?.memberCode,
+  );
   const clientUser = procurementHasSession
     ? {
         id: procurementUser?.id ?? "",
+        memberCode: memberCode ?? "",
         name: procurementUser?.name ?? "",
         email: procurementUser?.email,
         avatar: procurementUser?.avatar ?? undefined,
@@ -991,19 +996,20 @@ export function CommerceHeaderSharedSheets({
                   <div className="truncate text-base font-semibold">
                     {runtime.userDisplayName}
                   </div>
-                  {runtime.clientUser?.id ? (
+                  {runtime.clientUser.memberCode ? (
                     <button
                       type="button"
                       className="mt-1 inline-flex items-center gap-1 text-sm text-white/80"
                       onClick={() =>
-                        copyToClipboard(String(runtime.clientUser?.id || ""), {
+                        copyToClipboard(runtime.clientUser?.memberCode ?? "", {
                           success: t("Successfully copied to clipboard"),
                           error: t("Failed to copy to clipboard"),
                         })
                       }
                     >
                       <span>
-                        {t.raw("ID:")} {runtime.clientUser.id}
+                        {t.raw("ID:")}{" "}
+                        <bdi dir="ltr">{runtime.clientUser.memberCode}</bdi>
                       </span>
                       <Copy className="h-4 w-4" />
                     </button>

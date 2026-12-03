@@ -4,6 +4,7 @@ import { and, count, desc, eq, inArray, sql } from "drizzle-orm";
 import type { Database } from "./db/client";
 import { cartItems, productFavorites } from "./db/schema";
 import { cartInput, cartUpdateInput, favoriteInput, shoppingPageInput } from "../src/domain/shopping";
+import { POIZON_MAX_QUANTITY } from "../src/domain/purchase-platform";
 import { parseInput } from "./operations-input";
 import { queryProducts, type publicProduct } from "./purchase-products";
 import { AppError } from "./errors";
@@ -27,8 +28,14 @@ function checkSku(product: Product, skuId: string, quantity: number) {
   if (!sku || (sku.stock !== null && sku.stock < quantity))
     throw new AppError("PRODUCT_UNAVAILABLE", "Select an available SKU and quantity.", 409);
 }
+function checkCartQuantity(channel: string, quantity: number) {
+  if (channel === "poizon" && quantity > POIZON_MAX_QUANTITY)
+    throw new AppError("POIZON_QUANTITY_LIMIT", `Dewu (POIZON) cart items allow up to ${POIZON_MAX_QUANTITY} units per SKU.`, 400);
+}
 export async function addCartItem(db: Database, token: string, customerId: string, raw: unknown) {
-  const input = parseInput(cartInput, raw), product = await cartProduct(token, input.channel, input.productId);
+  const input = parseInput(cartInput, raw);
+  checkCartQuantity(input.channel, input.quantity);
+  const product = await cartProduct(token, input.channel, input.productId);
   checkSku(product, input.skuId, input.quantity);
   const now = Date.now();
   // Repeating add never increments or overwrites a concurrently edited quantity.
@@ -42,6 +49,7 @@ export async function updateCartItem(db: Database, token: string, customerId: st
   const [row] = await db.select().from(cartItems).where(owned(cartItems, customerId, id));
   if (!row) throw new AppError("NOT_FOUND", "Cart item not found.", 404);
   if (row.version !== input.version) throw new AppError("CART_CHANGED", "Reload the cart before editing.", 409);
+  checkCartQuantity(row.channel, input.quantity);
   const product = await cartProduct(token, row.channel, row.productId);
   checkSku(product, row.skuId, input.quantity);
   const [updated] = await db.update(cartItems).set({ quantity: input.quantity, product: JSON.stringify(product), version: sql`${cartItems.version} + 1`, updatedAt: Date.now() })

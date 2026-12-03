@@ -9,7 +9,8 @@ import { addManualCart, checkoutManualCart } from "./manual-cart";
 import { customerPurchase, remotePurchaseView } from "./purchase";
 import { readOrderAttachment } from "./purchase-attachments";
 import { imageKey, uploadClientImage } from "./client-images";
-import { countCart } from "./shopping";
+import { addCartItem, countCart } from "./shopping";
+import { listCart } from "./cart-view";
 import { saveExchangeRate } from "./exchange-rates";
 import { saveProductPolicy } from "./product-billing";
 vi.mock("cloudflare:workers", () => ({ env: {} }));
@@ -21,7 +22,7 @@ const selection = (row: { id: string; type: "standard" | "manual"; version: numb
 function remote(stock = 999) {
   const fetcher = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
     const path = new URL(String(url)).pathname, body = JSON.parse(String(init?.body));
-    if (path.endsWith("/products/detail")) return Response.json({ product: { id: body.id, channel: body.channel, title: "Product", seller: body.id.startsWith("unknown") ? undefined : { id: body.id.split(":")[0], name: "Same name" }, variants: [{ sku_id: "sku", stock }], images: [] } });
+    if (path.endsWith("/products/detail")) return Response.json({ product: { id: body.id, channel: body.channel, title: "Product", seller: body.id.startsWith("unknown") ? undefined : { id: body.id.split(":")[0], name: "Same name" }, variants: [{ sku_id: "sku", stock }, { sku_id: "second-sku", stock }], images: [] } });
     if (path.endsWith("/orders/preview")) {
       const groups = new Map<string, { offer_id: string; spec_id: string; quantity: number; unit_price: ReturnType<typeof money>; line_total: ReturnType<typeof money> }[]>();
       let merchandise = 0;
@@ -69,6 +70,39 @@ afterEach(() => vi.unstubAllGlobals());
 afterAll(async () => { await mf?.dispose(); });
 
 describe("unified cart checkout", () => {
+  it("partitions two Poizon SKUs from the same product and shop into separate standard orders", async () => {
+    const fetcher = remote();
+    const base = { channel: "poizon", productId: "dewu:shoes" };
+    const first = await addCartItem(db, "test", actor.id, { ...base, skuId: "sku", quantity: 5 });
+    const second = await addCartItem(db, "test", actor.id, { ...base, skuId: "second-sku", quantity: 1 });
+    const manual = await addManualCart(db, actor.id, {
+      id: crypto.randomUUID(), sourcePlatform: "poizon", sellerName: "Same name", domesticShippingCents: 20,
+      items: [{ productUrl: "https://dewu.com/item", name: "Manual", specification: "Blue", quantity: 6, unitPriceCents: 100 }],
+    });
+    const { groups } = await listCart(db, actor.id, async () => "test");
+    const preview = await previewCart(db, "test", actor.id, { items: [
+      { ...selection(first), type: "standard" }, { ...selection(second), type: "standard" }, selection(manual),
+    ] });
+    const groupKeys = preview.groups.filter(group => group.type === "standard").map(group => group.key);
+    expect(new Set(groupKeys).size).toBe(2);
+    expect(groupKeys.sort()).toEqual(groups.filter(group => group.type === "standard").map(group => group.key).sort());
+    const quotes = fetcher.mock.calls.filter(([url]) => String(url).endsWith("/orders/preview"));
+    expect(quotes).toHaveLength(2);
+    expect(quotes.map(([, init]) => JSON.parse(String(init?.body)).lines)).toEqual(expect.arrayContaining([
+      [{ id: base.productId, spec_id: "sku", quantity: 5 }],
+      [{ id: base.productId, spec_id: "second-sku", quantity: 1 }],
+    ]));
+    const result = await checkoutCart(db, actor, request(preview.id));
+    expect(result.orders).toHaveLength(3);
+    const savedOrders = await orders();
+    expect(savedOrders.filter(order => order.orderType === "standard").map(order => order.platform)).toEqual(["Poizon", "Poizon"]);
+    expect(savedOrders.filter(order => order.orderType === "manual").map(order => order.platform)).toEqual(["poizon"]);
+    for (const order of result.orders) {
+      const detail = await customerPurchase(db, actor.id, order.id);
+      expect(detail.items).toHaveLength(1);
+      if (order.type === "manual") expect(detail.items[0].quantity).toBe(6);
+    }
+  });
   it("groups ordinary shops and platforms with manual entries, bills atomically and clears only selections", async () => {
     const calls = remote();
     const items = [await standard("a:1"), await standard("a:2"), await standard("b:1"), await standard("a:1", "weidian"), await manual()];

@@ -4,6 +4,8 @@ Based on `POST /v1/orders/manual` verified against the [official HioBuy OpenAPI]
 
 ## Customer Submission
 
+Fill-and-buy Poizon orders use `orderType: manual` and `source_platform: poizon`, with the limits below. Standard Dewu (POIZON) orders use the separate [standard procurement flow](purchase-api.md#upstream-scope).
+
 The "New Manual Order" form on the shopping orders page captures the seller, product URL, title, specification, declared unit price, quantity, and domestic shipping fee, with optional image URL and notes. Each order must share one platform and one seller, with up to 20 line items and up to 999 units per line; unit price must be greater than zero. All amounts are in CNY—the frontend converts yuan to integer fen, and the API accepts integer fen. Product and image URLs only allow HTTPS links without credentials.
 
 `POST /api/purchase-orders/manual` requires customer authentication, validates with the shared `manualPurchaseInput` schema, and returns `{ data: { id }, requestId }`. It saves a local request and generates a pre-collected bill (`estimated=true`) based on declared item prices, domestic shipping, and site pricing/exchange rates, with business status set to pending payment. It does not call procurement APIs or deduct funds automatically. Retrying with the same ID and payload returns the same order; modifying the content or reusing another customer's ID returns 409. Lists and details return `orderType: manual`, while regular historical orders default to `standard`. The admin console supports filtering by "Order Type".

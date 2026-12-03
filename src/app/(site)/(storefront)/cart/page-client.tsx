@@ -30,6 +30,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { useProcurementResource } from "@/hooks/use-procurement-resource";
+import { POIZON_MAX_QUANTITY, purchaseMaxQuantity } from "@/domain/purchase-platform";
 import { getErrorMessage } from "@/lib/error-message";
 import { LOCALE_HTML_LANG } from "@/lib/locale";
 import {
@@ -186,7 +187,15 @@ const SOURCE_TABS = [
   { label: "1688", value: "1688", image: "/assets/images/1688.png" },
   { label: "Taobao", value: "taobao", image: "/assets/images/taobao.png" },
   { label: "Weidian", value: "weidian", image: "/assets/images/weidian.png" },
+  { label: "Dewu (POIZON)", value: "poizon", image: "/assets/images/poizon.png" },
 ];
+const CART_PLATFORM_OPTIONS = [
+  ...SOURCE_TABS,
+  { label: "JD", value: "jd" },
+  { label: "Pinduoduo", value: "pinduoduo" },
+];
+const poizonQuantityLimit = (sku: CartSku) =>
+  sku.platform === "poizon" && !sku.manual ? POIZON_MAX_QUANTITY : undefined;
 const MOBILE_BOTTOM_NAV_HEIGHT = 60;
 const MOBILE_CART_ACTION_BAR_HEIGHT = 70;
 const MOBILE_CART_ACTION_BOTTOM = `calc(${MOBILE_BOTTOM_NAV_HEIGHT}px + env(safe-area-inset-bottom))`;
@@ -299,6 +308,7 @@ function Cart() {
   const [updatedItems, setUpdatedItems] = useState<
     Record<string, ProcurementCartItem | ProcurementCartManualItem | null>
   >({});
+  const [platformFilter, setPlatformFilter] = useState("");
   const cartGroups = (data?.groups ?? []).flatMap<ProcurementCartGroup>(
     (group) => {
       if (group.type === "manual") {
@@ -328,7 +338,7 @@ function Cart() {
   const manualItems = cartGroups.flatMap((group) =>
     group.type === "manual" ? group.items : [],
   );
-  const cartData: CartGroup[] = cartGroups.flatMap<CartGroup>((group) => {
+  const allCartData: CartGroup[] = cartGroups.flatMap<CartGroup>((group) => {
     if (group.type === "manual") {
       const skus = group.items.flatMap((item) =>
         item.form.items.map((line, index) => ({
@@ -395,13 +405,18 @@ function Cart() {
           id: group.key,
           name:
             group.shop.name ||
-            SOURCE_TABS.find((tab) => tab.value === channel)?.label ||
+            (channel === "poizon"
+              ? translate("Dewu (POIZON)")
+              : SOURCE_TABS.find((tab) => tab.value === channel)?.label) ||
             translate("Unknown Shop"),
         },
         skus,
       },
     ];
   });
+  const cartData = platformFilter
+    ? allCartData.filter((group) => group.skus[0]?.platform === platformFilter)
+    : allCartData;
   const [specModalOpen, setSpecModalOpen] = useState(false);
   const [editingSku, setEditingSku] = useState<CartSku | null>(null);
   const [localSelections, setLocalSelections] = useState<
@@ -624,7 +639,8 @@ function Cart() {
       (variant) => variant.skuId === item.skuId,
     )?.stock;
     if (stock === 0) return;
-    const next = Math.max(1, Math.min(Math.trunc(value), stock ?? 999, 999));
+    const cap = purchaseMaxQuantity(item.channel);
+    const next = Math.max(1, Math.min(Math.trunc(value), stock ?? cap, cap));
     if (!Number.isFinite(next) || next === item.quantity) {
       setLocalQuantities((previous) => ({
         ...previous,
@@ -793,7 +809,7 @@ function Cart() {
     );
   }
   if (loading) return <CartSkeleton />;
-  if (cartData.length === 0) {
+  if (allCartData.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-16 text-center md:py-20">
         <CartEmptyIllustration
@@ -863,6 +879,27 @@ function Cart() {
               </button>
             </div>
 
+            <label className="flex w-fit items-center gap-2 text-sm font-medium">
+              {translate("Platform")}
+              <select
+                className="h-9 rounded-md border border-gray-200 bg-white px-2"
+                disabled={mutating || submitLoading}
+                value={platformFilter}
+                onChange={(event) => setPlatformFilter(event.target.value)}
+              >
+                <option value="">{translate("All platforms")}</option>
+                {CART_PLATFORM_OPTIONS.map(({ value, label }) => (
+                  <option key={value} value={value}>
+                    {value === "poizon" ? translate("Dewu (POIZON)") : label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {cartData.length === 0 && (
+              <p className="rounded-lg bg-white p-4 text-sm text-gray-600">
+                {translate("No products found")}
+              </p>
+            )}
             {/* 按店铺分组的商品卡片 */}
             {cartData.map((group, groupIndex) => (
               <div
@@ -1043,6 +1080,7 @@ onSelect={() => { }}
                                 <Input
                                   type="number"
                                   min={1}
+                                  max={poizonQuantityLimit(sku)}
                                   disabled={
                                     sku.status === 2 ||
                                     mutating ||
@@ -1054,7 +1092,7 @@ onSelect={() => { }}
                                     if (!isNaN(v) && v >= 1)
                                       setLocalQuantities((prev) => ({
                                         ...prev,
-                                        [sku.id]: v,
+                                        [sku.id]: Math.min(v, poizonQuantityLimit(sku) ?? v),
                                       }));
                                   }}
                                   onBlur={(e) => {
@@ -1070,6 +1108,7 @@ onSelect={() => { }}
                                     updateQuantity(sku.id, qty + 1)
                                   }
                                   disabled={
+                                    qty >= (poizonQuantityLimit(sku) ?? Infinity) ||
                                     sku.status === 2 ||
                                     mutating ||
                                     submitLoading
@@ -1204,6 +1243,7 @@ onSelect={() => { }}
                                           <Input
                                             type="number"
                                             min={1}
+                                            max={poizonQuantityLimit(sku)}
                                             disabled={
                                               sku.status === 2 ||
                                               mutating ||
@@ -1218,7 +1258,7 @@ onSelect={() => { }}
                                               if (!isNaN(v) && v >= 1)
                                                 setLocalQuantities((prev) => ({
                                                   ...prev,
-                                                  [sku.id]: v,
+                                                  [sku.id]: Math.min(v, poizonQuantityLimit(sku) ?? v),
                                                 }));
                                             }}
                                             onBlur={(e) => {
@@ -1237,6 +1277,7 @@ onSelect={() => { }}
                                               updateQuantity(sku.id, qty + 1)
                                             }
                                             disabled={
+                                              qty >= (poizonQuantityLimit(sku) ?? Infinity) ||
                                               sku.status === 2 ||
                                               mutating ||
                                               submitLoading

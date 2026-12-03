@@ -23,11 +23,11 @@ Rules:
 
 ## Google Login
 
-Customer-portal only. Google accounts bind via the Google subject ID on `account.provider_id = google`. Matching email addresses do not automatically merge with existing password accounts (`disableImplicitLinking`). Signing up with Google never creates a `staff_members` record.
+Google accounts bind via the Google subject ID on `account.provider_id = google`. Signing in with Google automatically links to the existing account with the same email when both Google and the store have verified that email; the password keeps working. Team accounts and accounts with two-factor authentication are never linked (`server/google-linking.ts`), because social sign-in skips the two-factor challenge; they get `account_not_linked`. Signing up with Google never creates a `staff_members` record.
 
 The Redirect URI is `{origin}/api/auth/callback/google` and is displayed read-only in the UI. Sign-in uses the authorization code flow with PKCE. Better Auth verifies ID token signature, issuer, audience, and expiration, without setting a separate nonce flag.
 
-Customers can link a Google account on the Account page via `linkSocial`; unlinking requires verifying the current password, and passwordless accounts cannot unlink. The Client Secret is encrypted with `BETTER_AUTH_SECRET` using AES-GCM and is never returned to the frontend.
+The storefront has no separate link page. Unlinking requires verifying the current password, and passwordless accounts cannot unlink. The Client Secret is encrypted with `BETTER_AUTH_SECRET` using AES-GCM and is never returned to the frontend.
 
 "Check Configuration" sends a dummy authorization code to Google's token endpoint: `invalid_grant` or `invalid_request` indicates the client credentials were accepted; `invalid_client` indicates they were rejected.
 

@@ -29,6 +29,7 @@ const platformImages = {
   "1688": "/assets/images/common/1688.png",
   taobao: "/assets/images/common/taobao.png",
   weidian: "/assets/images/common/weidian.png",
+  poizon: "/assets/images/common/poizon.png",
 };
 
 function shopLink(item: ProcurementShopSubscription) {

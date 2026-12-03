@@ -1,13 +1,16 @@
 import { couponCodeInput, orderRemarkInput, orderAttachmentsInput } from "./purchase-options";
 import { z } from "zod";
 import { productQuote, type ProductPolicy } from "./product-pricing";
+import { POIZON_MAX_LINES, POIZON_MAX_QUANTITY, POIZON_ORDER_LIMIT_MESSAGE, purchaseChannel } from "./purchase-platform";
 
-export const purchaseChannel = z.enum(["1688", "taobao", "weidian"]);
+export { purchaseChannel } from "./purchase-platform";
 const identifier = z.string().trim().min(1).max(200);
 export { productSearchInput } from "./product-search";
 export const productDetailInput = z.object({ channel: purchaseChannel, id: identifier, language: z.string().max(20).default("en") }).strict();
 export const productParseInput = z.object({ url: z.string().url().max(2000), language: z.string().max(20).default("en") }).strict();
-export const purchasePreviewInput = z.object({ couponCode: couponCodeInput, channel: purchaseChannel, lines: z.array(z.object({ id: identifier, spec_id: identifier, quantity: z.number().int().min(1).max(999) }).strict()).min(1).max(50) }).strict().refine(v => new Set(v.lines.map(l => `${l.id}:${l.spec_id}`)).size === v.lines.length, "Combine duplicate SKUs into one line.");
+export const purchasePreviewInput = z.object({ couponCode: couponCodeInput, channel: purchaseChannel, lines: z.array(z.object({ id: identifier, spec_id: identifier, quantity: z.number().int().min(1).max(999) }).strict()).min(1).max(50) }).strict()
+  .refine(v => v.channel !== "poizon" || (v.lines.length === POIZON_MAX_LINES && v.lines[0].quantity <= POIZON_MAX_QUANTITY), POIZON_ORDER_LIMIT_MESSAGE)
+  .refine(v => new Set(v.lines.map(l => `${l.id}:${l.spec_id}`)).size === v.lines.length, "Combine duplicate SKUs into one line.");
 const purchaseItemOptionsInput = z.object({ productId: identifier, skuId: identifier, remark: orderRemarkInput, attachmentUploadIds: orderAttachmentsInput }).strict();
 export const purchaseCreateInput = z.object({ id: z.string().uuid(), quoteId: z.string().uuid(), remark: orderRemarkInput, attachmentUploadIds: orderAttachmentsInput, couponCode: couponCodeInput, items: z.array(purchaseItemOptionsInput).max(50).optional() }).strict()
   .refine(v => new Set((v.items ?? []).map(i => JSON.stringify([i.productId, i.skuId]))).size === (v.items?.length ?? 0), "Duplicate SKU options.")

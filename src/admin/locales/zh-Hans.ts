@@ -38,6 +38,7 @@ export const zhHans: Record<string, string> = {
 "JD": "京东",
 "Pinduoduo": "拼多多",
 "Poizon": "得物",
+"Dewu (POIZON) orders allow one SKU and up to 5 units": "得物（POIZON）每单限一个 SKU，最多 5 件",
 "jd": "京东",
 "pinduoduo": "拼多多",
 "poizon": "得物",

@@ -13,6 +13,7 @@ import { Spinner } from "@/components/ui/spinner";
 import type { CartCheckoutRemark } from "@/domain/shopping";
 import { useProcurementResource } from "@/hooks/use-procurement-resource";
 import { getErrorMessage } from "@/lib/error-message";
+import { procurementChannel, procurementPlatformLabels } from "@/lib/procurement/catalog";
 import {
   checkoutProcurementCart,
   createProcurementManualOrder,
@@ -361,30 +362,13 @@ function PurchaseCheckout({ id }: { id: string }) {
     [t("Purchase Service Fee"), serviceCents],
   ] as const;
   const channel = quotedDraft?.channel;
-  const sourceLabel =
-    manualForm?.sellerName ??
-    (channel === "1688"
-      ? t("1688")
-      : channel === "taobao"
-        ? t("Taobao")
-        : channel === "weidian"
-          ? t("Weidian")
-          : t("Unknown Shop"));
+  const shopName = (platform?: string, name?: string | null) => {
+    const standard = procurementChannel(platform);
+    return name || (standard ? t(procurementPlatformLabels[standard]) : t("Unknown Shop"));
+  };
+  const sourceLabel = shopName(channel, manualForm?.sellerName);
   const format = (amount: number | null) =>
     amount == null ? "—" : formatPurchaseAmount(amount, currency);
-  const knownPlatform = (platform?: string) =>
-    platform === "1688" || platform === "taobao" || platform === "weidian"
-      ? platform
-      : undefined;
-  const shopName = (platform?: string, name?: string | null) =>
-    name ||
-    (platform === "1688"
-      ? t("1688")
-      : platform === "taobao"
-        ? t("Taobao")
-        : platform === "weidian"
-          ? t("Weidian")
-          : t("Unknown Shop"));
   const quoteGroups = data.draft.quote?.groups ?? [];
   const sections = manualForm
     ? [
@@ -407,7 +391,7 @@ function PurchaseCheckout({ id }: { id: string }) {
     : quoteGroups.length
       ? quoteGroups.map((group) => ({
           key: group.key,
-          platform: knownPlatform(group.platform),
+          platform: procurementChannel(group.platform),
           shopName: shopName(group.platform, group.shop.name),
           lines: group.quote.lines ?? [],
           goodsCents: group.quote.goodsCents,

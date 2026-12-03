@@ -34,7 +34,7 @@ export async function domesticPurchaseTracking(db: Database, userId: string, ord
   const numbers = new Set(owned.map(row => row.number).filter(Boolean));
   if (Array.isArray(parcels)) for (const parcel of parcels) { const number = text(record(parcel).tracking_number); if (number) numbers.add(number); }
   if (trackingNumber && !numbers.has(trackingNumber)) throw new AppError("NOT_FOUND", "Tracking number is not linked to this purchase order.", 404);
-  if (!remote?.remoteId || !["1688", "taobao", "weidian", "manual"].includes(remote.channel)) return base;
+  if (!remote?.remoteId || !["1688", "taobao", "weidian", "poizon", "manual"].includes(remote.channel)) return base;
   const requests = remote.channel === "weidian" ? (trackingNumber ? [trackingNumber] : [...numbers]) : [undefined];
   if (!requests.length) return base;
   let token: string | undefined;

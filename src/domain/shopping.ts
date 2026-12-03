@@ -2,13 +2,14 @@ import { MAX_CART_SELECTION } from "./cart-limits";
 import { couponCodeInput, orderAttachmentsInput, orderRemarkInput } from "./purchase-options";
 import { clientImageIdPattern } from "./client-images";
 import { z } from "zod";
-import { purchaseChannel } from "./purchase";
+import { imageSearchChannel, purchaseChannel } from "./purchase-platform";
 
 const identifier = z.string().trim().min(1).max(200);
 const paging = { page: z.number().int().min(1).max(400).default(1), page_size: z.number().int().min(1).max(50).default(20), language: z.string().max(20).default("en") };
 export const favoriteInput = z.object({ channel: purchaseChannel, productId: identifier }).strict();
 export const cartInput = favoriteInput.extend({ skuId: identifier, quantity: z.number().int().min(1).max(999) }).strict();
 export const cartUpdateInput = z.object({ quantity: z.number().int().min(1).max(999), version: z.number().int().positive() }).strict();
+export const poizonCartGroupKey = (rowId: string) => JSON.stringify(["poizon", "standard", "item", rowId]);
 export const cartPreviewInput = z.object({ couponCode: couponCodeInput, items: z.array(z.object({ id: z.string().uuid(), type: z.enum(["standard", "manual"]).default("standard"), version: z.number().int().positive() }).strict()).min(1).max(MAX_CART_SELECTION) }).strict().refine(v => new Set(v.items.map(i => `${i.type}:${i.id}`)).size === v.items.length, "Duplicate cart items.");
 const cartCheckoutRemarkInput = z.object({
   id: z.string().uuid(),
@@ -34,7 +35,7 @@ const imageBase64 = z.string().min(4).max(4_194_350).refine(value => {
   const raw = value.replace(/^data:image\/(jpeg|png|gif);base64,/, "");
   return raw.length <= 4_194_304 && raw.length % 4 === 0 && /^[A-Za-z0-9+/]*={0,2}$/.test(raw);
 }, "Use JPEG/PNG/GIF base64 up to 3 MB.");
-export const imageSearchInput = z.object({ channel: purchaseChannel, image_id: identifier.optional(), image_url: publicImageUrl.optional(), image_base64: imageBase64.optional(), uploadId: z.string().regex(clientImageIdPattern).optional(), keyword: z.string().trim().max(120).optional(),
+export const imageSearchInput = z.object({ channel: imageSearchChannel, image_id: identifier.optional(), image_url: publicImageUrl.optional(), image_base64: imageBase64.optional(), uploadId: z.string().regex(clientImageIdPattern).optional(), keyword: z.string().trim().max(120).optional(),
   sort: z.enum(["PRICE_ASC", "PRICE_DESC"]).optional().describe("价格升降序；省略表示综合排序。仅 1688/淘宝支持。"),
   price_start: z.number().min(0).max(999999).optional().describe("最低参考售价，人民币元（含加价），允许小数。仅 1688/淘宝支持。"),
   price_end: z.number().positive().max(999999).optional().describe("最高参考售价，人民币元（含加价），允许小数。仅 1688/淘宝支持。"),

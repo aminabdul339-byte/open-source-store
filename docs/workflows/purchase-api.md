@@ -16,6 +16,10 @@ Request rate limiting, parameter validation, ownership checks, and admin permiss
 
 ## Upstream scope
 
+Dewu (POIZON) uses the standard `poizon` channel from OpenAPI 1.0.16 (2026-12-03). Keyword search uses page pagination for the first 1,000 products. Sorting, price ranges, 1688-specific filters, image search, and seller search are unavailable for this channel. Product detail uses the Dewu SPU ID and returns the Dewu SKU ID as `skuId`. Product links from `poizon.com`, `poizonresell.com`, `dewu.com`, and `dw4.co` can go through the parse endpoint, including short links without an identifiable product ID.
+
+Each standard Poizon order contains one SKU with one to five units. Cart preview and checkout keep each standard Poizon row in its own order, even when two SKUs share a product and seller. Standard Poizon orders store the platform as `Poizon`. Fill-and-buy orders continue to use `orderType: manual`, platform `poizon`, and the manual warehouse workflow.
+
 | HioBuy endpoint | Purpose |
 | --- | --- |
 | `POST /v1/products/search` | Search products |
@@ -48,6 +52,8 @@ Selling prices and exchange rates are preserved as snapshots. Explicit non-negat
 ## Admin operations and recovery
 
 For 1688 orders, the create response's `payment` is the total payable in CNY minor units and already includes `shipping`. For example, goods costing ¥4.44 and domestic freight of ¥2.00 produce a payable total of ¥6.44. The receipt check uses that total. Before payment, the server reads the linked order's current total and checks the operator's payment limit. For an existing order held for amount review, refresh its remote status to recheck the cost against the paid bill.
+
+Poizon create uses the warehouse receiver with a district and without an email. Sending an email can select self-procurement and pay upon create. Separate warehouse payment still requires a verified remote identity and amount, paid customer coverage, and the operator's confirmed cost limit. Poizon payment omits `pay_amount`. Cancellation requires a locally recorded reason and omits upstream `cancel_reason`. If create returns no unambiguous total, the order stays in `review_required` pending reconciliation. A confirmed remote payment reported by create or detail blocks another payment.
 
 "Procurement Orders -> New HioBuy Purchase Order" supports customer selection, product search/link parsing, SKU, quantity, preview, and request creation. The legacy manual draft entry remains available, and existing drafts are not automatically submitted to remote.
 
@@ -129,7 +135,7 @@ Clients consume these APIs independently without modifying the customer frontend
 | `GET /api/favorites` | Paginated query of the user's favorites; `page`/`pageSize` default 1/20, max 50 |
 | `POST /api/favorites` | `{channel, productId}`, fetches real product and adds to favorites |
 | `DELETE /api/favorites/:id` | Idempotently removes the user's favorite |
-| `POST /api/products/seller/search` | Pass `seller_open_id` for 1688, `shop_id` for Weidian; not supported for Taobao |
+| `POST /api/products/seller/search` | Pass `seller_open_id` for 1688, `shop_id` for Weidian; not supported for Taobao or Poizon |
 | `POST /api/products/search-by-image` | Image search; see below |
 
 The cart table `cart_items` has a unique key on `(customer_id, channel, product_id, sku_id)`, and `product_favorites` has a unique key on `(customer_id, channel, product_id)`. Adding an existing item returns the existing row without accumulating or overwriting its quantity; apps wanting to increment quantity should read the current value and call `PATCH`. Row `id` is a site UUID, not a product or SKU ID. A successful `PATCH` returns an incremented `version`; retrying with an old `version` returns 409, and the client should re-fetch and let the user confirm the latest quantity.
@@ -220,11 +226,11 @@ The recursive visibility query for public categories is pinned to the existing `
 
 ### Procurement cost and customer payment coverage verification
 
-`purchase_quotes.cost_cny_cents` / `procurement_remote.cost_cny_cents` preserve the initial upstream procurement preview cost snapshot (merchandise, upstream domestic shipping, and explicit upstream fees), excluding this site's markup and service fees. Customer bills separately record goods selling price, service fee, shipping, and post-discount `total_cents`. Current HioBuy cost reads `order.total` from standard detail; `payment + shipping` returned by create preserves the existing adapter definition without adding any site fees.
+`purchase_quotes.cost_cny_cents` / `procurement_remote.cost_cny_cents` preserve the initial upstream procurement preview cost snapshot (merchandise, upstream domestic shipping, and explicit upstream fees), excluding this site's markup and service fees. Customer bills separately record goods selling price, service fee, shipping, and post-discount `total_cents`. Current HioBuy cost reads `order.total` from standard detail; Create amounts follow each platform’s verified semantics. Poizon requires an unambiguous total rather than adding `payment` and `shipping`.
 
 Status sync and manual reconciliation take the net paid total of paid bills, convert it to CNY using each bill's historical exchange-rate snapshot, and compare against the current HioBuy cost using exact integer comparison without rounding away shortfalls. Coverage greater than or equal to cost proceeds normally; shortfalls transition to `review_required`. Missing reliable cost, paid bills, or historical exchange rates also remain in review and are never treated as zero. Unpaid bills do not count toward received funds, post-discount totals are not discounted a second time, and current display exchange rates are never used to recalculate historical revenue.
 
-Pre-creation re-preview still validates seller, product, SKU, quantity, and purchasability; cost changes within customer-paid coverage are no longer blocked merely for differing from the old cost. Procurement payment still requires explicit staff action, re-querying and verifying remote order identity and cost coverage before paying, with `pay_amount` set to the current HioBuy cost rather than the historical preview cost or customer selling price. Protections for retries, unknown outcomes, cancellation, and identity mismatches remain independent; status sync never charges the customer wallet or auto-pays HioBuy.
+Pre-creation re-preview still validates seller, product, SKU, quantity, and purchasability; cost changes within customer-paid coverage are no longer blocked merely for differing from the old cost. Procurement payment still requires explicit staff action, re-querying and verifying remote order identity and cost coverage before paying, where supported, `pay_amount` is the current HioBuy cost rather than the historical preview cost or customer selling price. Protections for retries, unknown outcomes, cancellation, and identity mismatches remain independent; status sync never charges the customer wallet or auto-pays HioBuy.
 
 ### Confirming push and payment for pending orders
 
@@ -376,7 +382,7 @@ Existing `keyword`, `channel`, `page`, `page_size`, and `language` remain compat
 
 The order-level remark and attachment examples in this section are retained only for legacy caller compatibility. New integrations should use the `items` request structure under "Standard purchase order checkout: SKU-level remarks and attachments" below; the coupon flow continues to apply.
 
-This section applies to standard procurement on 1688, Taobao, and Weidian. Manual orders keep their existing remark and product image protocol and do not yet support coupon codes. The customer frontend is outside the scope of this change.
+This section applies to standard procurement on 1688, Taobao, Weidian, and Poizon. Manual orders keep their existing remark and product image protocol and do not yet support coupon codes. The customer frontend is outside the scope of this change.
 
 1. Upload images via `POST /api/uploads/images`; keep the returned `id`, up to 5 images. Unexpired temporary images are supported.
 2. `POST /api/purchase-orders/preview` or `POST /api/cart/preview` may include `couponCode`. The server verifies enabled status, validity window, settlement currency, minimum spend, and remaining redemptions. Preview does not consume a redemption.
@@ -569,7 +575,7 @@ All fields are generated server-side after order ownership authorization. Paymen
 
 "Check Domestic Logistics" in the Admin "Procurement Orders" list queries carrier, status, and tracking events for each parcel of an order by calling `GET /api/admin/procurement/:id/logistics` (`procurement.read` required). "Check International Logistics" in the Admin "Shipments" list calls `GET /api/admin/shipments/:id/tracking` (`shipments.read` required) to view carrier tracking after dispatch.
 
-Verified against HioBuy official OpenAPI 1.0.11 (2026-11-17): `POST https://api.hiobuy.com/v1/orders/logistics/trace` supports `channel=1688/taobao/weidian/manual`. Uses persisted `procurement_remote.remote_id` as `order_id` with `response_format=standard`; Weidian additionally requires `express_no`. Warehouse `packageId`, site order number, or courier tracking numbers are never passed in place of the upstream procurement order ID.
+Verified against HioBuy official OpenAPI 1.0.11 (2026-11-17): `POST https://api.hiobuy.com/v1/orders/logistics/trace` supports `channel=1688/taobao/weidian/manual`; OpenAPI 1.0.16 additionally supports `poizon`. Uses persisted `procurement_remote.remote_id` as `order_id` with `response_format=standard`; Weidian additionally requires `express_no`. Warehouse `packageId`, site order number, or courier tracking numbers are never passed in place of the upstream procurement order ID.
 
 Customer endpoint: `GET /api/purchase-orders/:id/logistics?trackingNumber=domestic-tracking-number`. The parameter is optional; when provided, it must match an active package link or saved procurement snapshot on that order, returning 404 for unknown tracking numbers. Order ownership is verified before any upstream call, and HioBuy keys always stay on the server. For Weidian without a `trackingNumber` parameter, the server queries existing tracking numbers on the order with up to 3 concurrent requests; when no tracking numbers exist, it returns `not_ready` without issuing arbitrary tracking queries.
 

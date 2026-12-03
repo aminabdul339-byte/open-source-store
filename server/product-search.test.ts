@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { productSearchInput } from "../src/domain/purchase";
+import { productDetailInput, productSearchInput } from "../src/domain/purchase";
 import { queryProducts } from "./purchase-products";
 import { clientEndpoints } from "./client-api/catalog";
 
@@ -41,4 +41,43 @@ it("publishes the same filter validation schema in the client API catalog", () =
   expect(endpoint.body).toBe(productSearchInput);
   const parsed = productSearchInput.parse({ channel: "weidian", keyword: "shirt", user_id: "user-1", sort: "PRICE_ASC" });
   expect(parsed.user_id).toBe("user-1");
+});
+
+it("supports Poizon keyword search with page paging and rejects unsupported filters", async () => {
+  const search = { channel: "poizon", keyword: "Sneakers", page: 34, page_size: 30 };
+  const input = productSearchInput.parse(search);
+  for (const filters of [
+    { sort: "PRICE_ASC" }, { sort_field: "price" }, { sort_order: "asc" },
+    { price_start: 0 }, { price_end: 10 }, { user_id: "user" },
+    { ship_within_hours: 0 }, { experience_score_level: 1 }, { product_attrs: "isOnePsale" },
+    { filter: "new7" }, { category_ids: "1" }, { category_id: 1 }, { category_id_list: "1" },
+    { product_collection_id: "pool" }, { sale_filters: [] }, { keyword_translate: false },
+  ]) {
+    expect(productSearchInput.safeParse({ ...search, ...filters }).success).toBe(false);
+  }
+  expect(productSearchInput.safeParse({ ...search, page: 35 }).success).toBe(false);
+  const fetcher = vi.fn(async (_url: string, _init: RequestInit) => Response.json({
+    items: Array.from({ length: 30 }, (_, id) => ({ id: `spu-${id}`, title: "Shoes" })),
+    page: 34, page_size: 30, total: 1234,
+  }));
+  vi.stubGlobal("fetch", fetcher);
+  expect(await queryProducts("test-only-token", "search", input)).toMatchObject({
+    items: Array.from({ length: 10 }, (_, id) => ({ id: `spu-${id}`, channel: "poizon" })),
+    page: 34, pageSize: 30, total: 1000,
+  });
+  expect(JSON.parse(String(fetcher.mock.calls[0][1].body))).toEqual({ ...input, response_format: "standard" });
+});
+
+it("round-trips Poizon product and SKU IDs from short-link parse into detail", async () => {
+  const product = { channel: "poizon", id: "dw-spu-1", title: "Shoes", variants: [{ sku_id: "dw-sku-2" }] };
+  const fetcher = vi.fn(async (_url: string, _init: RequestInit) => Response.json({ product }));
+  vi.stubGlobal("fetch", fetcher);
+  const url = "https://dw4.co/short";
+  const parsed = await queryProducts("test-only-token", "parse", { url, language: "en" });
+  expect(parsed).toMatchObject({ product: { channel: "poizon", id: "dw-spu-1", variants: [{ skuId: "dw-sku-2" }] } });
+  expect(JSON.parse(String(fetcher.mock.calls[0][1].body))).toEqual({ url, language: "en", response_format: "standard" });
+  if (!("product" in parsed) || !parsed.product) throw new Error("Expected a parsed product");
+  const detail = productDetailInput.parse({ channel: parsed.product.channel, id: parsed.product.id });
+  expect(await queryProducts("test-only-token", "detail", detail)).toEqual(parsed);
+  expect(JSON.parse(String(fetcher.mock.calls[1][1].body))).toEqual({ channel: "poizon", id: "dw-spu-1", language: "en", response_format: "standard" });
 });
