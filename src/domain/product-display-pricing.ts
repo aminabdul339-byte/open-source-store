@@ -7,6 +7,25 @@ function displayCents(amount: unknown, currency: unknown, policy: ProductPolicy 
   if (!Number.isSafeInteger(cents) || Math.abs(amount * 100 - cents) > 0.00001) return null;
   try { return productSellingUnitCnyCents(cents, policy); } catch { return null; }
 }
+const MAX_COST_CENTS = 99_999_999;
+/** Converts a customer selling-price range (CNY yuan) to the upstream cost range. Returns null when no cost can match. */
+export function sellingRangeToCost(range: { start?: number; end?: number }, policy: ProductPolicy): { start?: number; end?: number } | null {
+  // Largest cost in cents whose selling price is at most `limit`; markup is monotonic in cost.
+  const highestCost = (limit: number) => {
+    let low = 0, high = MAX_COST_CENTS;
+    while (low < high) {
+      const mid = Math.ceil((low + high) / 2);
+      let selling = Infinity;
+      try { selling = productSellingUnitCnyCents(mid, policy); } catch { /* above the supported amount */ }
+      if (selling <= limit) low = mid; else high = mid - 1;
+    }
+    return low;
+  };
+  const start = range.start === undefined ? undefined : highestCost(Math.round(range.start * 100) - 1) + 1;
+  const end = range.end === undefined ? undefined : highestCost(Math.round(range.end * 100));
+  if (end === 0 || (start !== undefined && start > (end ?? MAX_COST_CENTS))) return null;
+  return { ...(start === undefined ? {} : { start: start / 100 }), ...(end === undefined ? {} : { end: end / 100 }) };
+}
 export function productDisplayPrice(value: unknown, policy: ProductPolicy | null) {
   const price = record(value);
   return {

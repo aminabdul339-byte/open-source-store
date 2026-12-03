@@ -15,14 +15,12 @@ import { operationsAdmin } from "./operations";
 import { and, desc, eq, gte, inArray, isNotNull, isNull, like, lte, or } from "drizzle-orm";
 import { Hono, type Context } from "hono";
 import { z } from "zod";
-import { ADMIN_SHIPMENT_FILTERS, CARGO_ATTRIBUTES, PACKAGE_FILTERS, PACKAGE_MORE_FILTERS, adminShipmentMatches, adminShipmentStatus, customerPaymentLabel, hiobuyPaymentLabel, type CustomerShipmentStatus } from "../src/domain/status";
+import { CARGO_ATTRIBUTES, PACKAGE_FILTERS, PACKAGE_MORE_FILTERS, adminShipmentStatus, customerPaymentLabel, hiobuyPaymentLabel, type CustomerShipmentStatus } from "../src/domain/status";
 import type { Database } from "./db/client";
 import {
   assistantKnowledge,
   assistantUnanswered,
   warehouseLocations,
-  bankTransfers,
-  claims,
   packageExceptions,
   packagePhotos,
   packages,
@@ -34,6 +32,7 @@ import {
   walletTransactions,
   wallets,
 } from "./db/schema";
+import { adminOverview } from "./admin-overview";
 import { cancelShipment, loadPackageGraph, loadShipments, resolveException, shipmentActivity } from "./data";
 import { parsePercentBps, parseRateE4, yuanToFen } from "../src/domain/freight";
 import { notify } from "./notify";
@@ -540,64 +539,7 @@ admin.post("/settings/sync/warehouse", async (c) => {
 
 /* ---------- Overview ---------- */
 
-admin.get("/overview", async (c) => {
-  const db = c.get("db");
-  const now = Date.now();
-  const day = 24 * 60 * 60 * 1000;
-  const [users, pkgs, ships, walletRows, txRows, openClaims, openQuestions, published, pendingTopups] = await Promise.all([
-    db.select({ id: user.id, createdAt: user.createdAt }).from(user),
-    loadPackageGraph(db, null),
-    loadShipments(db, null),
-    db.select().from(wallets),
-    db.select().from(walletTransactions).where(inArray(walletTransactions.type, ["TOP_UP", "SHIPMENT_PAYMENT"])),
-    db.select({ id: claims.id }).from(claims).where(eq(claims.status, "PENDING")),
-    db.select({ id: assistantUnanswered.id }).from(assistantUnanswered).where(eq(assistantUnanswered.status, "open")),
-    db.select({ id: assistantKnowledge.id }).from(assistantKnowledge).where(eq(assistantKnowledge.status, "published")),
-    db.select({ id: bankTransfers.id }).from(bankTransfers).where(eq(bankTransfers.status, "pending")),
-  ]);
-
-  const packageStatus = PACKAGE_FILTERS.filter((item) => item.key !== "all" && item.key !== "exception").map((item) => ({
-    key: item.key,
-    label: item.label,
-    count: pkgs.filter((pkg) => pkg.displayStatus.key === item.key).length,
-  }));
-  const shipmentStatus = ADMIN_SHIPMENT_FILTERS.filter((item) => item.key !== "all").map((item) => ({
-    key: item.key,
-    label: item.label,
-    count: ships.filter((shipment) => adminShipmentMatches(fulfillmentOf(shipment), item.key)).length,
-  }));
-  const since30 = now - 30 * day;
-  return ok(c, {
-    users: {
-      total: users.length,
-      newLast7Days: users.filter((row) => row.createdAt.getTime() >= now - 7 * day).length,
-    },
-    packages: { total: pkgs.length, byStatus: packageStatus, inWarehouse: pkgs.filter((pkg) => pkg.receivedAt && !["shipped", "delivered", "discarded", "archived"].includes(pkg.displayStatus.key)).length },
-    shipments: {
-      total: ships.length,
-      byStatus: shipmentStatus,
-      toPayFen: ships.filter((item) => item.status === "TO_PAY").reduce((sum, item) => sum + item.amountFen, 0),
-    },
-    wallet: {
-      balanceFen: walletRows.reduce((sum, row) => sum + row.balanceFen, 0),
-      topUpsLast30DaysFen: txRows.filter((row) => row.type === "TOP_UP" && row.createdAt >= since30).reduce((sum, row) => sum + row.amountFen, 0),
-      paymentsLast30DaysFen: -txRows.filter((row) => row.type === "SHIPMENT_PAYMENT" && row.createdAt >= since30).reduce((sum, row) => sum + row.amountFen, 0),
-    },
-    queues: {
-      toReceive: pkgs.filter((pkg) => pkg.displayStatus.key === "pending").length,
-      servicesOpen: pkgs.filter((pkg) => pkg.vasRequests.some((request) => request.status === "REQUESTED" || request.status === "PROCESSING")).length,
-      waitingOnCustomer: pkgs.filter((pkg) => pkg.conditionStatus === "EXCEPTION").length,
-      toPack: ships.filter((item) => fulfillmentOf(item).key === "pending" || fulfillmentOf(item).key === "local").length,
-      toDispatch: ships.filter((item) => fulfillmentOf(item).key === "wait_ship").length,
-      inTransit: ships.filter((item) => fulfillmentOf(item).key === "shipped").length,
-      unclaimed: openClaims.length,
-      unansweredQuestions: openQuestions.length,
-      publishedAnswers: published.length,
-      pendingTopups: pendingTopups.length,
-      hiobuyPaymentsPending: ships.filter((item) => item.hiobuyShipmentId && item.hiobuyStatus === "WAIT_PAYMENT" && item.hiobuyPaymentStatus !== "PAID" && (item.status === "READY_TO_SHIP" || item.status === "SHIPPED" || item.status === "IN_TRANSIT" || item.status === "DELIVERED")).length,
-    },
-  });
-});
+admin.get("/overview", async (c) => ok(c, await adminOverview(c.get("db"), Date.now())));
 
 admin.get("/earnings", async (c) => {
   const range = c.req.query("range");

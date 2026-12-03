@@ -19,10 +19,8 @@ import {
 import { NavMenuLabelWithBadge } from "@/components/nav-menu-badge";
 import { getMatchedItem, type NavItem } from "@/lib/store/menu-store";
 import { StorefrontLogoutDialog } from "@/components/layout/storefront-logout-dialog";
-import {
-  getProcurementNav,
-  procurementClaimsChanged,
-} from "@/lib/procurement/client";
+import { procurementClaimsChanged } from "@/lib/procurement/client";
+import { useMemberNav } from "@/lib/procurement/member-nav";
 import { useProcurementSessionStore } from "@/lib/procurement/session-store";
 import { cn } from "@/lib/utils";
 export const iconMap = {
@@ -111,42 +109,17 @@ export function SidebarLayout({ children }: { children: ReactNode }) {
   const procurementUserId = useProcurementSessionStore(
     (state) => state.user?.id,
   );
-  const [procurementNav, setProcurementNav] = useState<{
-    userId: string;
-    claims: number;
-    unpaidShipments: number;
-  }>();
   const [logoutOpen, setLogoutOpen] = useState(false);
+  const memberNav = useMemberNav();
+  const { refresh } = memberNav;
   useEffect(() => {
     if (!procurementUserId) return;
-    let request = 0;
-    function refresh() {
-      const current = ++request;
-      getProcurementNav().then(
-        ({ claims, unpaidShipments }) => {
-          if (current === request && procurementUserId)
-            setProcurementNav({
-              userId: procurementUserId,
-              claims,
-              unpaidShipments,
-            });
-        },
-        (error: unknown) => {
-          if (current === request)
-            console.error("Failed to fetch member navigation counts:", error);
-        },
-      );
-    }
     refresh();
     window.addEventListener(procurementClaimsChanged, refresh);
-    return () => {
-      request += 1;
-      window.removeEventListener(procurementClaimsChanged, refresh);
-    };
-  }, [procurementUserId, pathname]);
+    return () => window.removeEventListener(procurementClaimsChanged, refresh);
+  }, [procurementUserId, pathname, refresh]);
   const active = getMatchedItem(defaultNavItems, pathname);
-  const nav =
-    procurementNav?.userId === procurementUserId ? procurementNav : undefined;
+  const nav = memberNav.userId === procurementUserId ? memberNav : undefined;
   const copy = (key: string) =>
     (t.raw as (key: string) => string)(key.replaceAll(".", ""));
   return (
@@ -170,7 +143,7 @@ export function SidebarLayout({ children }: { children: ReactNode }) {
                   (item.keyName === "parcelList"
                     ? nav?.unpaidShipments
                     : item.keyName === "warehouse"
-                      ? nav?.claims
+                      ? nav?.warehouseParcels
                       : 0) ?? 0;
                 const contents = (
                   <>

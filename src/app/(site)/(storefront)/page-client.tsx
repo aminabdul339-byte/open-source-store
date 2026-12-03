@@ -1,8 +1,8 @@
 "use client";
-import HeroImage from "next/image";
 import HeroLink from "next/link";
 import { useTranslations } from "next-intl";
 import {
+  ArrowRight,
   Camera,
   ChevronRight,
   Megaphone,
@@ -20,12 +20,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { useRemoteResource } from "@/hooks/use-remote-resource";
 import { LOCALE_HTML_LANG } from "@/lib/locale";
 import {
   getProcurementAnnouncement,
   getProcurementAnnouncements,
-  searchProducts,
 } from "@/lib/procurement/client";
 import type { ProcurementAnnouncement } from "@/lib/procurement/types";
 import { useLocaleStore } from "@/stores/locale-store";
@@ -40,6 +38,7 @@ import { HorizontalScroll } from "@/components/ui/horizontal-scroll";
 import { purchaseProductHref } from "@/lib/procurement/purchase";
 import { usePriceConvert } from "@/lib/store/common";
 import { Skeleton } from "@/components/ui/skeleton";
+import { WhyChooseBar } from "./components/why-choose-bar";
 import { useCategoryProductFeed } from "./hooks/use-category-product-feed";
 interface PromotionImage {
   image: string;
@@ -47,7 +46,8 @@ interface PromotionImage {
   link?: string;
 }
 const heroPlatforms = ["Taobao", "1688", "Weidian"] as const;
-const PHONE_CASE_KEYWORD = "Phone Case";
+const productGrid =
+  "grid grid-cols-2 gap-x-3 gap-y-[18px] md:grid-cols-4 lg:grid-cols-5 lg:gap-x-[18px] lg:gap-y-6";
 const AnnouncementDETAIL_BASE_PATH = "/help-center/info";
 const AnnouncementINDEX_ANNOUNCEMENT_SEEN_UNIQUE_ID_KEY =
   "announcement-bar2-index-seen-unique-id";
@@ -224,21 +224,20 @@ function carouselGetSingleItemScrollAmount(viewport: HTMLDivElement) {
     "[data-image-carousel-item]",
   );
   const second = first?.nextElementSibling as HTMLElement | null;
-  if (first && second)
-    return Math.max(second.offsetLeft - first.offsetLeft, first.offsetWidth);
+  if (first && second) return Math.abs(second.offsetLeft - first.offsetLeft);
   return first?.offsetWidth || Math.max(viewport.clientWidth * 0.8, 240);
 }
 function CategoriesCategorySkeletons() {
   const translateUi = useTranslations();
   return (
     <div
-      className="flex gap-2 overflow-hidden py-2"
+      className="flex gap-2 overflow-hidden pb-0.5"
       aria-label={translateUi.raw("Loading categories")}
     >
       {[92, 78, 88, 96, 82, 90, 76].map((width, index) => (
         <Skeleton
           key={index}
-          className="h-8 shrink-0 rounded-full lg:h-10"
+          className="h-[34px] shrink-0 rounded-full lg:h-9"
           style={{ width }}
         />
       ))}
@@ -247,10 +246,10 @@ function CategoriesCategorySkeletons() {
 }
 function CategoriesProductSkeletons({ count = 12 }: { count?: number }) {
   return (
-    <div className="grid grid-cols-2 gap-x-3 gap-y-5 md:grid-cols-4 lg:grid-cols-5">
+    <div className={productGrid}>
       {Array.from({ length: count }).map((_, index) => (
         <div key={index} className="min-w-0">
-          <Skeleton className="aspect-square w-full rounded-none" />
+          <Skeleton className="aspect-square w-full rounded-[14px]" />
           <Skeleton className="mt-2 h-2.5 w-full" />
           <Skeleton className="mt-1 h-2.5 w-3/4" />
           <Skeleton className="mt-2 h-3 w-1/2" />
@@ -378,18 +377,6 @@ export default function HomePageClient({
   const announcementCurrentHref = announcementCurrentSlide?.href;
   // 推广轮播
   const carouselItems = promotions;
-  const loadPhoneCases = useCallback(
-    () =>
-      searchProducts({
-        channel: "1688",
-        keyword: PHONE_CASE_KEYWORD,
-        page: 1,
-        page_size: 12,
-        language,
-      }),
-    [language],
-  );
-  const phoneCases = useRemoteResource(language, loadPhoneCases);
   // 分类商品
   const categoriesTranslateUi = useTranslations();
   const categoriesSeeMoreText = categoriesTranslateUi.raw("View More");
@@ -400,7 +387,7 @@ export default function HomePageClient({
   ) : (
     <HorizontalScroll
       scrollAmount={200}
-      contentClassName="min-w-max gap-2 py-2"
+      contentClassName="min-w-max gap-2 px-1 pb-0.5"
       arrowClassName="size-6 bg-white hover:bg-white [&_svg]:size-3.5 [&_svg]:text-[#333333]"
     >
       {categoriesFeed.categories.map((category) => {
@@ -410,10 +397,11 @@ export default function HomePageClient({
             type="button"
             key={category.id}
             onClick={() => categoriesFeed.setCurrentCategory(category.id)}
-            className={`inline-flex min-h-8 shrink-0 items-center gap-1 rounded-full px-3 text-xs font-semibold transition-colors lg:min-h-10 lg:px-4 lg:text-base ${
+            aria-pressed={active}
+            className={`inline-flex h-[34px] shrink-0 items-center rounded-full border-[1.5px] px-3.5 text-[13px] transition-colors focus-visible:outline-2 lg:h-9 lg:px-4 ${
               active
-                ? "bg-primary text-white"
-                : "bg-[#ececec] text-[#333333] hover:bg-[#dddddd]"
+                ? "border-[#1D1D1F] bg-[#1D1D1F] font-bold text-white"
+                : "border-[#E5E5EA] bg-white font-medium text-[#4A4A50] hover:bg-[#F5F5F7]"
             }`}
           >
             {category.name}
@@ -422,128 +410,124 @@ export default function HomePageClient({
       })}
     </HorizontalScroll>
   );
-  const heroContent = (() => {
-    return (
-      <section className="home-search-hero relative isolate overflow-hidden text-white">
-        {/* Soft glow that lifts the illustration off the flat red. */}
-        <div
-          aria-hidden
-          className="pointer-events-none absolute -end-48 top-1/2 -z-10 hidden size-[760px] -translate-y-1/2 rounded-full bg-[radial-gradient(closest-side,rgba(255,196,140,0.32),transparent)] lg:block"
-        />
-        <div className="site-container grid grid-cols-1 items-center gap-10 py-6 md:py-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.85fr)] lg:py-14">
-          <div className="min-w-0">
-            <h1 className="text-[clamp(24px,calc(10px+2.6vw),52px)] leading-[1.1] font-extrabold tracking-tight">
-              {heroT("Shop the World")}
-              <span className="text-hero-highlight block">
-                {heroT("Start Here")}
-              </span>
-            </h1>
-            <p className="mt-3 text-[clamp(13px,calc(10px+0.5vw),19px)] text-white/85 md:mt-4">
-              {heroT("Buy from China & worldwide delivery")}
-            </p>
-            <form
-              className="mt-6 max-w-[640px] rounded-full bg-white p-1 shadow-[0_14px_36px_rgba(90,0,0,0.28)] md:mt-8 md:p-1.5"
-              onSubmit={(event) => {
-                event.preventDefault();
-                heroHandleSearch(heroSearchKeyword);
-              }}
-            >
-              <div className="flex items-center gap-1">
-                <input
-                  ref={heroFileInputRef}
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  onChange={heroHandleFileChange}
-                />
-                <Input
-                  className="h-10 min-w-0 flex-1 rounded-none border-0 bg-transparent p-0 ps-4 text-sm text-[#2a2a2a] shadow-none placeholder:text-[#b5b5b5] focus-visible:border-transparent focus-visible:ring-0 focus-visible:ring-offset-0 md:h-12 md:ps-6 md:text-base"
-                  aria-label={heroT("Enter product name/link")}
-                  placeholder={heroT("Enter product name/link")}
-                  value={heroSearchKeyword}
-                  onChange={(event) => heroSetSearchKeyword(event.target.value)}
-                />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="hover:text-primary size-10 shrink-0 rounded-full bg-gray-100 text-gray-500 hover:bg-gray-200/70 md:size-11"
-                  aria-label={heroT("Upload image to search")}
-                  onClick={heroHandleImageUpload}
-                  disabled={heroImageUploading}
-                >
-                  {heroImageUploading ? (
-                    <Spinner className="size-5 md:size-6" />
-                  ) : (
-                    <Camera className="size-5 md:size-6" />
-                  )}
-                </Button>
-                <Button
-                  type="submit"
-                  aria-label={heroT("Search")}
-                  className="size-10 shrink-0 rounded-full p-0 text-sm font-semibold sm:w-auto sm:px-6 md:h-12 md:px-9 md:text-base"
-                >
-                  {/* Icon-only on phones so the input keeps its width. */}
-                  <SearchIcon className="size-5 sm:hidden" />
-                  <span className="hidden sm:inline">{heroT("Search")}</span>
-                </Button>
-              </div>
-            </form>
-            {/* One line on every width: names collapse to icons on phones and
-                the freight label truncates rather than wrapping. */}
-            <div className="mt-5 flex items-center gap-3 text-xs text-white/90 md:mt-6 md:gap-5 md:text-sm">
-              <ul className="flex shrink-0 items-center gap-2 md:gap-3">
-                {heroPlatforms.map((platform) => (
-                  <li
-                    key={platform}
-                    className="inline-flex items-center gap-1.5"
-                  >
-                    <HeroImage
-                      width={20}
-                      height={20}
-                      alt={heroT(platform)}
-                      src={`/assets/images/home/${platform.toLowerCase()}-white.png`}
-                      className="size-5"
-                    />
-                    <span aria-hidden className="hidden sm:inline">
-                      {heroT(platform)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              <span aria-hidden className="h-4 w-px shrink-0 bg-white/30" />
-              <HeroLink
-                href="/freight-estimation"
-                className="group inline-flex min-w-0 items-center gap-1.5 font-semibold text-white"
-              >
-                <HeroImage
-                  width={16}
-                  height={16}
-                  alt=""
-                  className="size-3.5 shrink-0 md:size-4"
-                  src="/assets/images/home/fe.png"
-                />
-                <span className="truncate underline-offset-4 group-hover:underline">
-                  {heroT("Freight Estimator")}
-                </span>
-                <ChevronRight className="size-4 shrink-0 transition-transform group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5" />
-              </HeroLink>
-            </div>
-          </div>
-          <div className="hidden justify-center lg:flex">
-            <HeroImage
-              width={942}
-              height={720}
-              alt={heroT("Start Here")}
-              src="/assets/images/home/banner.png"
-              className="h-auto max-h-[380px] w-auto max-w-full object-contain drop-shadow-[0_24px_36px_rgba(90,0,0,0.3)]"
-              priority
+  const heroContent = (
+    <section className="home-search-hero relative overflow-hidden text-[#1D1D1F]">
+      <div className="site-container relative grid grid-cols-1 items-center gap-10 pt-[26px] pb-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.85fr)] lg:py-14">
+        <div className="flex w-full min-w-0 flex-col gap-2.5 lg:gap-[18px]">
+          <span className="border-primary/18 inline-flex items-center gap-1.5 self-start rounded-full border bg-white/75 py-1 ps-1.25 pe-2.5 text-[11px] font-semibold lg:gap-2 lg:py-1.5 lg:ps-2 lg:pe-3.5 lg:text-[13px]">
+            <span className="bg-primary rounded-full px-1.5 py-px text-[10px] font-bold text-white lg:px-2 lg:py-0.5 lg:text-[11px]">
+              {heroT("Agent")}
+            </span>
+            <span className="lg:hidden">
+              {heroT("Taobao · 1688 · Weidian")}
+            </span>
+            <span className="hidden lg:inline">
+              {heroT("Buy from Taobao, 1688 & Weidian")}
+            </span>
+          </span>
+          <h1 className="text-[30px] leading-[1.08] font-extrabold tracking-[-0.025em] lg:text-[60px] lg:leading-[1.06]">
+            {heroT("Shop the World")}
+            <br />
+            <span className="text-primary">{heroT("Start Here")}</span>
+          </h1>
+          <p className="text-sm text-[#5B5B60] lg:text-[17px] lg:leading-[1.55]">
+            {heroT("Buy from China & worldwide delivery")}
+          </p>
+          <form
+            className="focus-within:ring-primary/35 mt-2 flex h-[52px] w-full items-center gap-1.5 rounded-full bg-white ps-4 pe-1.25 shadow-[0_14px_34px_rgba(150,40,10,0.14),0_0_0_1px_rgba(150,40,10,0.08)] focus-within:ring-2 lg:mt-1.5 lg:h-[60px] lg:max-w-[640px] lg:gap-2 lg:ps-6 lg:pe-1.5"
+            onSubmit={(event) => {
+              event.preventDefault();
+              heroHandleSearch(heroSearchKeyword);
+            }}
+          >
+            <input
+              ref={heroFileInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={heroHandleFileChange}
             />
+            <SearchIcon
+              className="hidden size-5 shrink-0 text-[#9A9AA0] lg:block"
+              aria-hidden="true"
+            />
+            <Input
+              className="h-full min-w-0 flex-1 rounded-none border-0 bg-transparent p-0 text-sm text-[#1D1D1F] shadow-none placeholder:text-[#9A9AA0] focus-visible:border-transparent focus-visible:ring-0 focus-visible:ring-offset-0 lg:text-[15px]"
+              aria-label={heroT("Enter product name/link")}
+              placeholder={heroT("Enter product name/link")}
+              value={heroSearchKeyword}
+              onChange={(event) => heroSetSearchKeyword(event.target.value)}
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="size-[42px] shrink-0 rounded-full bg-[#F5F5F7] text-[#4A4A50] hover:bg-[#EDEDEF] lg:size-11 [&_svg]:size-[18px] lg:[&_svg]:size-5"
+              aria-label={heroT("Upload image to search")}
+              onClick={heroHandleImageUpload}
+              disabled={heroImageUploading}
+            >
+              {heroImageUploading ? <Spinner /> : <Camera aria-hidden="true" />}
+            </Button>
+            <Button
+              type="submit"
+              aria-label={heroT("Search")}
+              className="size-[42px] shrink-0 rounded-full p-0 text-[15px] font-bold lg:h-12 lg:w-auto lg:px-8"
+            >
+              <SearchIcon
+                className="size-[18px] lg:hidden"
+                aria-hidden="true"
+              />
+              <span className="hidden lg:inline">{heroT("Search")}</span>
+            </Button>
+          </form>
+          <div className="mt-1 flex flex-wrap items-center gap-3 text-xs lg:gap-[18px] lg:text-[13px]">
+            <ul className="flex items-center gap-3 lg:gap-[18px]">
+              {heroPlatforms.map((platform) => (
+                <li
+                  key={platform}
+                  className="inline-flex items-center gap-[7px] font-semibold"
+                >
+                  <img
+                    width={24}
+                    height={24}
+                    alt={heroT(platform)}
+                    src={`/assets/images/home/${platform.toLowerCase()}.png`}
+                    className="size-6 lg:size-[22px]"
+                  />
+                  <span aria-hidden="true" className="hidden lg:inline">
+                    {heroT(platform)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <span
+              aria-hidden="true"
+              className="bg-primary/18 h-3.5 w-px lg:h-4"
+            />
+            <HeroLink
+              href="/freight-estimation"
+              className="text-primary inline-flex items-center gap-1.5 rounded font-bold underline-offset-4 hover:underline focus-visible:outline-2"
+            >
+              {heroT("Freight Estimator")}
+              <ArrowRight className="size-3.5 shrink-0" aria-hidden="true" />
+            </HeroLink>
           </div>
         </div>
-      </section>
-    );
-  })();
+        {/* Same box as the previous banner.png: right column, max 380px tall, centred. */}
+        <div className="hidden justify-center lg:flex">
+          <img
+            width={650}
+            height={521}
+            alt={heroT("Start Here")}
+            src="/assets/images/home/hero-illustration.webp"
+            className="h-auto max-h-[380px] w-auto max-w-full object-contain"
+            fetchPriority="high"
+          />
+        </div>
+      </div>
+    </section>
+  );
   const announcementContent =
     announcementSlides.length === 0
       ? null
@@ -630,9 +614,8 @@ export default function HomePageClient({
         autoScrollInterval={3500}
         pauseAutoScrollOnHover
         scrollAmount={carouselGetSingleItemScrollAmount}
-        contentClassName="items-stretch gap-3"
-        arrowClassName="size-7 bg-[#101010]/35 shadow-none hover:bg-[#101010]/45"
-        viewportClassName="-mx-0"
+        contentClassName="items-stretch gap-2.5 lg:gap-4"
+        arrowClassName="size-8 bg-white shadow-[0_4px_12px_rgba(0,0,0,0.15)] hover:bg-[#F5F5F7] lg:size-9 [&_svg]:text-[#1D1D1F]"
       >
         {carouselItems.map((item, index) => {
           const image = (
@@ -644,12 +627,15 @@ export default function HomePageClient({
           );
           return (
             <div
-              className="aspect-[2.5/1] w-[220px] shrink-0 overflow-hidden rounded-[8px] lg:w-[340px]"
+              className="aspect-[330/137] w-[250px] shrink-0 overflow-hidden rounded-[16px] bg-white lg:w-[calc((100%-48px)/4)]"
               data-image-carousel-item
               key={`${item.image}-${index}`}
             >
               {item.link ? (
-                <HeroLink className="block h-full w-full" href={item.link}>
+                <HeroLink
+                  className="block size-full focus-visible:outline-2 focus-visible:-outline-offset-2"
+                  href={item.link}
+                >
                   {image}
                 </HeroLink>
               ) : (
@@ -661,98 +647,26 @@ export default function HomePageClient({
       </HorizontalScroll>
     );
   })();
-  const phoneCaseContent = (() => {
-    if (phoneCases.loading) {
-      return (
-        <div className="bg-white">
-          <Skeleton className="mb-2.5 h-[30px] w-44 rounded" />
-          <div className="flex gap-2 overflow-hidden lg:gap-3">
-            {Array.from({ length: 8 }).map((_, index) => (
-              <Skeleton
-                key={index}
-                className="aspect-square w-20 shrink-0 rounded-lg lg:w-[180px]"
-              />
-            ))}
-          </div>
-        </div>
-      );
-    }
-    const products = phoneCases.data?.items ?? [];
-    if (products.length === 0) return null;
-    return (
-      <div className="bg-white">
-        <div className="mb-2.5 flex items-center gap-2">
-          <img
-            alt=""
-            aria-hidden="true"
-            className="h-5 w-5 shrink-0 object-contain md:h-[30px] md:w-[30px]"
-            src="/assets/images/home/bag.png"
-          />
-          <h2 className="text-sm font-bold text-[#2F2F2F] lg:text-2xl">
-            {PHONE_CASE_KEYWORD}
-          </h2>
-        </div>
-
-        <HorizontalScroll
-          autoScroll
-          autoScrollInterval={3500}
-          pauseAutoScrollOnHover
-          contentClassName="gap-2 lg:gap-3"
-          arrowClassName="size-6 md:size-8 bg-[#101010]/30 shadow-none hover:bg-[#101010]/40"
-        >
-          {products.map(({ id, imageUrl, title }) => {
-            const card = (
-              <div
-                className="aspect-square w-20 shrink-0 overflow-hidden rounded-lg bg-[#F2F2F2] lg:w-[180px]"
-                key={id}
-              >
-                {imageUrl ? (
-                  <img
-                    alt={title}
-                    className="h-full w-full object-contain"
-                    referrerPolicy="no-referrer"
-                    src={imageUrl}
-                  />
-                ) : (
-                  <div className="flex h-full items-center justify-center px-3 text-center text-xs text-[#9CA3AF]">
-                    {heroT.raw("No image")}
-                  </div>
-                )}
-              </div>
-            );
-            return (
-              <HeroLink
-                href={purchaseProductHref("1688", String(id), title)}
-                key={id}
-              >
-                {card}
-              </HeroLink>
-            );
-          })}
-        </HorizontalScroll>
-      </div>
-    );
-  })();
   const categoriesContent = (() => {
     return (
-      <section>
+      <section className="min-w-0 rounded-[18px] bg-white px-3 pt-4 pb-5 lg:px-6 lg:pt-[22px] lg:pb-7">
         {categoriesCategoryContent}
 
-        <div className="pt-2">
+        <div className="mt-4 lg:mt-5">
           {categoriesFeed.categoriesLoading || categoriesFeed.loading ? (
             <CategoriesProductSkeletons count={10} />
           ) : (
-            <div className="grid grid-cols-2 gap-x-3 gap-y-5 md:grid-cols-4 lg:grid-cols-5">
+            <div className={productGrid}>
               {categoriesFeed.items.map((product) => {
                 const { imageUrl, title, id, price } = product;
                 const card = (
-                  <article className="min-w-0 transition-transform duration-300 ease-out hover:z-10 hover:-translate-y-[6px] hover:scale-[1.03]">
-                    <div className="aspect-square overflow-hidden">
+                  <article className="flex min-w-0 flex-col gap-2 lg:gap-2.5">
+                    <div className="aspect-square overflow-hidden rounded-[14px] bg-[#F4F4F5]">
                       {imageUrl ? (
                         <img
                           src={imageUrl}
                           alt={title}
-                          className="h-full w-full object-contain"
+                          className="size-full object-cover transition-transform duration-250 motion-safe:group-hover:scale-[1.04]"
                           referrerPolicy="no-referrer"
                         />
                       ) : (
@@ -761,11 +675,11 @@ export default function HomePageClient({
                         </div>
                       )}
                     </div>
-                    <h3 className="mt-2 line-clamp-2 min-h-8 text-xs text-[#333333] lg:min-h-12 lg:text-base">
+                    <h3 className="line-clamp-2 text-[12.5px] leading-[1.45] text-[#3A3A3F] lg:text-[13px]">
                       {title}
                     </h3>
                     {price !== undefined && (
-                      <div className="text-primary mt-1 text-sm font-bold lg:text-base">
+                      <div className="text-primary -mt-0.5 text-base font-bold lg:text-[17px]">
                         <bdi dir="ltr">
                           {categoriesPriceConvert(price, {
                             useSymbol: true,
@@ -780,7 +694,7 @@ export default function HomePageClient({
                   <HeroLink
                     key={id}
                     href={purchaseProductHref("1688", String(id), title)}
-                    className="block min-w-0"
+                    className="group block min-w-0 rounded-[14px] focus-visible:outline-2 focus-visible:outline-offset-2"
                   >
                     {card}
                   </HeroLink>
@@ -791,19 +705,19 @@ export default function HomePageClient({
         </div>
 
         {categoriesFeed.hasMore && (
-          <div className="relative mt-5 flex justify-center">
+          <div className="mt-5 flex justify-center lg:mt-7">
             <button
               type="button"
               onClick={categoriesFeed.loadMore}
               disabled={categoriesFeed.loadingMore}
-              className="bg-primary relative rounded-full px-5 py-1.5 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+              className="relative rounded-full border-[1.5px] border-[#1D1D1F] px-9 py-[11px] text-sm font-semibold text-[#1D1D1F] transition-colors hover:bg-[#F5F5F7] focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
             >
               {categoriesFeed.loadingMore ? (
                 <>
                   <span className="invisible">{categoriesSeeMoreText}</span>
                   <Spinner
                     aria-label={categoriesTranslateUi.raw("Load more products")}
-                    className="absolute start-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"
+                    className="absolute start-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rtl:translate-x-1/2"
                   />
                 </>
               ) : (
@@ -823,22 +737,13 @@ export default function HomePageClient({
           <div className="site-container">{announcementContent}</div>
         </section>
       ) : null}
-      <div className="site-container">
-        <section className="m-[10px_0px_0px] rounded-[0px] p-[0px] lg:m-[16px_0px_0px]">
-          {carouselContent}
-          {phoneCaseContent && (
-            <section className="bg-card m-[8px_0px_0px] rounded-[8px] p-[8px] lg:rounded-[16px] lg:p-[16px]">
-              {phoneCaseContent}
-            </section>
-          )}
-          {(categoriesFeed.categoriesLoading ||
-            categoriesFeed.categories.length > 0) && (
-            <section className="bg-card m-[8px_0px_0px] rounded-[8px] p-[8px] lg:m-[30px_0px_0px] lg:rounded-[16px] lg:p-[16px]">
-              {categoriesContent}
-            </section>
-          )}
-          {services}
-        </section>
+      <div className="site-container flex flex-col gap-3.5 pt-[30px] pb-8 lg:gap-5 lg:pt-12 lg:pb-12">
+        <WhyChooseBar />
+        {carouselContent}
+        {(categoriesFeed.categoriesLoading ||
+          categoriesFeed.categories.length > 0) &&
+          categoriesContent}
+        {services}
       </div>
     </>
   );

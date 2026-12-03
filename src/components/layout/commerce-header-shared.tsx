@@ -17,6 +17,7 @@ import {
 import { getExchangeRates } from "@/lib/procurement/client";
 import { revalidateProcurementProfile } from "@/lib/procurement/profile";
 import { useProcurementCartCount } from "@/lib/procurement/cart-count";
+import { useMemberNav } from "@/lib/procurement/member-nav";
 import { useProcurementSessionStore } from "@/lib/procurement/session-store";
 import { SITE_LOGO, SITE_LANGUAGES } from "@/config/site";
 import { useLocaleStore } from "@/stores/locale-store";
@@ -31,7 +32,7 @@ import {
   writeLangCookie,
   type LanguageCode,
 } from "@/lib/utils/language";
-import { copyToClipboard, DEFAULT_COPY_CLIPBOARD_TOAST } from "@/lib/utils";
+import { cn, copyToClipboard, DEFAULT_COPY_CLIPBOARD_TOAST } from "@/lib/utils";
 import {
   getNavMenuBadgeCount,
   NavMenuLabelWithBadge,
@@ -187,7 +188,7 @@ export function MenuLink({
 export function CategoryLink({ category }: { category: CategoryItem }) {
   return (
     <LocalizedLink
-      className="shrink-0 text-sm whitespace-nowrap text-white/90 transition-colors hover:text-white"
+      className="shrink-0 rounded-md px-3 py-[7px] text-[13px] whitespace-nowrap text-[#4A4A50] transition-colors hover:bg-black/5"
       href={getCategoryHref(category)}
     >
       {category.name}
@@ -251,6 +252,13 @@ export function useCommerceHeaderRuntime(props: CommerceHeaderRuntimeProps) {
   const [localeSheetOpen, setLocaleSheetOpen] = useState(false);
   const [localePopoverOpen, setLocalePopoverOpen] = useState(false);
   const [avatarMenuOpen, setAvatarMenuOpen] = useState(false);
+  const memberNav = useMemberNav();
+  const refreshMemberNav = memberNav.refresh;
+  const accountMenuOpen = avatarMenuOpen || mobileMenuOpen;
+  // Counts only show inside these menus, so load them when one opens.
+  useEffect(() => {
+    if (accountMenuOpen && procurementUserId) refreshMemberNav();
+  }, [accountMenuOpen, procurementUserId, refreshMemberNav]);
   const defaultLanguage = DEFAULT_LANGUAGE.code;
   const publishedLanguages: PublishedLanguage[] = SITE_LANGUAGES;
   const [rateList, setRateList] = useState<CurrencyConfig[]>([]);
@@ -612,7 +620,10 @@ export function useCommerceHeaderRuntime(props: CommerceHeaderRuntimeProps) {
       pendingLanguage,
       prepareLocaleSelection,
       publishedLanguages,
-      qtyInfo: {},
+      qtyInfo:
+        procurementUserId && memberNav.userId === procurementUserId
+          ? { already_storage: memberNav.warehouseParcels }
+          : {},
       rateList,
       removeHistoryItem,
       saveLocaleSelection,
@@ -663,15 +674,27 @@ export function CommerceHeaderMobileBar({
   return (
     <div
       className={
-        isWhite ? "w-full bg-white lg:hidden" : "bg-primary w-full lg:hidden"
+        isWhite
+          ? "w-full border-b border-[#EDEDEF] bg-white text-[#1D1D1F] lg:hidden"
+          : "bg-primary w-full lg:hidden"
       }
     >
-      <ResponsiveContentFrame className="flex items-center justify-between gap-2 py-3">
-        <div className="flex items-center gap-2">
+      <ResponsiveContentFrame
+        className={
+          isWhite
+            ? "flex min-h-[55px] items-center gap-2"
+            : "flex items-center justify-between gap-2 py-3"
+        }
+      >
+        <div className={isWhite ? "contents" : "flex items-center gap-2"}>
           {runtime.showMobileMenuButton ? (
             <button
               type="button"
-              className={isWhite ? "text-primary" : "text-white"}
+              className={
+                isWhite
+                  ? "flex size-9 shrink-0 items-center justify-center rounded-full hover:bg-black/5"
+                  : "text-white"
+              }
               onClick={() => runtime.setMobileMenuOpen(true)}
               aria-label={t.raw("Open menu")}
             >
@@ -680,31 +703,58 @@ export function CommerceHeaderMobileBar({
           ) : (
             <button
               type="button"
-              className={isWhite ? "text-primary" : "text-white"}
+              className={
+                isWhite
+                  ? "flex size-9 shrink-0 items-center justify-center rounded-full hover:bg-black/5"
+                  : "text-white"
+              }
               onClick={runtime.handleMobileBack}
               aria-label={t.raw("Back")}
             >
               <ChevronLeft className="size-6" />
             </button>
           )}
+          {isWhite && showCollapsedSearch && runtime.logo?.url && (
+            <LocalizedLink
+              className="me-auto shrink-0"
+              href={props.logoLink || "/"}
+              aria-label={t("Home")}
+            >
+              <img
+                src={runtime.logo.url}
+                alt=""
+                className="h-[26px] w-auto max-w-[108px] object-contain"
+              />
+            </LocalizedLink>
+          )}
           <button
             type="button"
-            className={isWhite ? "text-primary" : "text-white"}
+            className={
+              isWhite
+                ? "flex size-9 shrink-0 items-center justify-center rounded-full hover:bg-black/5"
+                : "text-white"
+            }
             aria-label={t.raw("Language / Currency")}
             onClick={() => {
               runtime.prepareLocaleSelection();
               runtime.setLocaleSheetOpen(true);
             }}
           >
-            <Globe className="h-6 w-6" />
+            <Globe className={isWhite ? "size-5" : "size-6"} />
           </button>
         </div>
 
-        <div className="flex min-w-0 flex-1 items-center">
+        <div
+          className={
+            isWhite && showCollapsedSearch
+              ? "shrink-0"
+              : "flex min-w-0 flex-1 items-center"
+          }
+        >
           {showCollapsedSearch ? (
             <button
               type="button"
-              className={`ms-auto inline-flex shrink-0 items-center justify-center rounded-full transition-opacity hover:opacity-80 ${isWhite ? "text-primary" : "text-white"}`}
+              className={`ms-auto inline-flex shrink-0 items-center justify-center rounded-full transition-opacity hover:opacity-80 ${isWhite ? "size-9 hover:bg-black/5" : "text-white"}`}
               onClick={() => runtime.setSearchDrawerOpen(true)}
               aria-label={t("Search")}
               title={t("Search")}
@@ -716,7 +766,10 @@ export function CommerceHeaderMobileBar({
             </button>
           ) : (
             <div
-              className={`flex h-10 min-w-0 flex-1 items-center rounded-full bg-white ps-3 pe-1${isWhite ? "border-primary border" : ""}`}
+              className={cn(
+                "flex h-10 min-w-0 flex-1 items-center rounded-full bg-white ps-3 pe-1",
+                isWhite && "border border-[#D2D2D7]",
+              )}
             >
               <input
                 ref={bindFileInput}
@@ -771,13 +824,16 @@ export function CommerceHeaderMobileBar({
         <LocalizedLink
           className={
             isWhite
-              ? "text-primary hover:bg-primary/10 relative rounded-full p-2 transition-colors"
+              ? "relative flex size-9 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-black/5"
               : "relative rounded-full p-2 text-white transition-colors hover:bg-white/15"
           }
+          aria-label={t("Cart, {count} items", { count: runtime.cartCount })}
           href="/cart"
         >
           {runtime.cartCount > 0 && (
-            <span className="text-primary absolute -end-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-white px-1 text-[11px] font-bold">
+            <span
+              className={`absolute -end-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-bold ${isWhite ? "bg-primary text-white" : "text-primary bg-white"}`}
+            >
               {runtime.cartCount > 99 ? "99+" : runtime.cartCount}
             </span>
           )}

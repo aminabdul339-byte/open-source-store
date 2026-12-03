@@ -262,7 +262,7 @@ export function GoodsSKUSelectorClient({
         );
         return (
           <div key={String(propItem.id)} className="mt-5 mb-3">
-            <label className="mb-2 block text-base font-semibold text-gray-700">
+            <label className="mb-3 block text-base font-medium text-gray-700">
               {propItem.name}
             </label>
             <div className="flex min-w-0 flex-wrap gap-2">
@@ -393,7 +393,7 @@ export function GoodsSKUSelectorClient({
 
       {sizeProp && (
         <div className="mt-5 mb-3">
-          <label className="mb-3 block text-base font-semibold text-gray-700">
+          <label className="mb-3 block text-base font-medium text-gray-700">
             {sizeProp.name}
           </label>
           <div className="space-y-3">

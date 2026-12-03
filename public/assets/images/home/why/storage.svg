@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
+<defs>
+<linearGradient id="pb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#F0E4DA"/></linearGradient>
+<linearGradient id="ph" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF7A45"/><stop offset="1" stop-color="#D91F06"/></linearGradient>
+<linearGradient id="rg" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6B6F80"/><stop offset=".5" stop-color="#C9CCD6"/><stop offset="1" stop-color="#5A5E6E"/></linearGradient>
+</defs>
+<ellipse cx="24" cy="44.5" rx="15" ry="2.4" fill="#5A1A00" opacity=".14"/>
+<rect x="6.5" y="10" width="35" height="32" rx="7" fill="url(#pb)"/>
+<rect x="6.5" y="10" width="35" height="32" rx="7" fill="none" stroke="#E2D0C2" stroke-width="1"/>
+<path d="M13.5 10h21a7 7 0 0 1 7 7v4.5h-35V17a7 7 0 0 1 7-7z" fill="url(#ph)"/>
+<rect x="10" y="12.4" width="13" height="2.2" rx="1.1" fill="#fff" opacity=".4"/>
+<rect x="14.2" y="6" width="4" height="9" rx="2" fill="url(#rg)"/>
+<rect x="29.8" y="6" width="4" height="9" rx="2" fill="url(#rg)"/>
+<text x="24" y="37.6" text-anchor="middle" font-family="Poppins, Arial, Helvetica, sans-serif" font-size="15.5" font-weight="800" fill="#1D1D1F" letter-spacing="-0.5">90</text>
+</svg>

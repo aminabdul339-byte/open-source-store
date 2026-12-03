@@ -4,6 +4,8 @@ import type { Database } from "./db/client";
 import { productSearchCache, productSearchSettings } from "./db/schema";
 import { singletonRow, SINGLETON_ID } from "./db/singleton";
 import { productSearchInput } from "../src/domain/product-search";
+import { sellingRangeToCost } from "../src/domain/product-display-pricing";
+import { AppError } from "./errors";
 import { parseInput } from "./operations-input";
 import { readProductDisplayPolicy } from "./product-billing";
 import { queryProducts } from "./purchase-products";
@@ -30,14 +32,23 @@ function canonical(value: unknown): unknown {
   return value;
 }
 async function cacheKey(token: string, generation: string, input: unknown, markup: readonly number[] | null) {
-  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(canonical({ version: 2, token: token.trim(), generation, input, markup }))));
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(canonical({ version: 3, token: token.trim(), generation, input, markup }))));
   return Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, "0")).join("");
 }
 
 export async function cachedProductSearch(db: Database, token: string, raw: unknown) {
   const input = parseInput(productSearchInput, raw);
   const [settings, policy] = await Promise.all([readSearchCacheSettings(db).catch(() => null), readProductDisplayPolicy(db)]);
-  if (!settings?.ttlSeconds) return queryProducts(token, "search", input, policy);
+  // Customers filter by selling price; upstream filters by cost.
+  const { price_start, price_end, ...rest } = input;
+  let request: Record<string, unknown> = rest;
+  if (price_start !== undefined || price_end !== undefined) {
+    if (!policy) throw new AppError("PRICING_REQUIRED", "Product prices are not configured.", 409);
+    const cost = sellingRangeToCost({ start: price_start, end: price_end }, policy);
+    if (!cost) return { items: [], page: input.page, pageSize: input.page_size, total: 0 };
+    request = { ...rest, price_start: cost.start, price_end: cost.end };
+  }
+  if (!settings?.ttlSeconds) return queryProducts(token, "search", request, policy);
   const key = await cacheKey(token, settings.generation, input, policy ? [policy.markupBps, policy.fixedCnyCents] : null);
   try {
     const row = (await db.select().from(productSearchCache).where(and(eq(productSearchCache.key, key), gt(productSearchCache.expiresAt, Date.now()))))[0];
@@ -46,7 +57,7 @@ export async function cachedProductSearch(db: Database, token: string, raw: unkn
       if ("items" in result && Array.isArray(result.items)) return result;
     }
   } catch { /* Cache storage failure must not prevent a real search. */ }
-  const result = await queryProducts(token, "search", input, policy);
+  const result = await queryProducts(token, "search", request, policy);
   const serialized = JSON.stringify(result);
   // Cache only the customer-safe DTO, never raw upstream data or credentials.
   if (new TextEncoder().encode(serialized).length <= 512 * 1024) {

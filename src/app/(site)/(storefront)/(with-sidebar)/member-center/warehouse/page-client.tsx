@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LogisticsLoadState } from "@/components/features/logistics/procurement-logistics";
-import { getProcurementParcels } from "@/lib/procurement/client";
+import { getWarehouseParcels } from "@/lib/procurement/client";
 import { useProcurementResource } from "@/hooks/use-procurement-resource";
 import { setSubmittedParcels } from "@/lib/store/parcel";
 import { copyToClipboard } from "@/lib/utils";
@@ -21,17 +21,6 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-
-async function loadWarehouseParcels() {
-  const query = { page: 1, pageSize: 50, status: "received", q: "" };
-  const first = await getProcurementParcels(query);
-  const parcels = [...first.items];
-  for (let page = 2; page <= Math.ceil(first.total / first.pageSize); page++) {
-    const result = await getProcurementParcels({ ...query, page });
-    parcels.push(...result.items);
-  }
-  return parcels;
-}
 
 function ParcelListLoadingSkeleton() {
   return (
@@ -152,7 +141,7 @@ export default function PageClient() {
   );
   const router = useRouter();
   const mounted = useHydrated();
-  const result = useProcurementResource(loadWarehouseParcels, true);
+  const result = useProcurementResource(getWarehouseParcels, true);
   const rawParcels = result.data ?? [];
   const parcels = rawParcels.map((parcel) => ({
     id: parcel.id,

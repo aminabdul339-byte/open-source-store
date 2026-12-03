@@ -152,6 +152,7 @@ For Weidian, use `channel=weidian` and `shop_id`. Shop identifiers must be suppl
 Image search calls the official `POST /v1/products/search-by-image`; exactly one of `image_id`, `image_url`, or `image_base64` is required:
 - 1688 and Taobao support `image_base64` (raw base64 or JPEG/PNG/GIF data URL), up to 3 MB decoded; they also accept `image_id` or a public HTTPS `image_url`.
 - Weidian requires a public HTTPS `image_url`. No image upload endpoint is added here; the app must obtain a public image URL first.
+- 1688 and Taobao also support `sort` (`PRICE_ASC`/`PRICE_DESC`) and `price_start`/`price_end` in CNY yuan. The range uses displayed selling prices; the server converts it to upstream cost. Weidian rejects these fields.
 - Supports `keyword`, `page`, `page_size`, and `language`; max 50 items per page, default 20, default `language` is `en`.
 - Images are forwarded to HioBuy only and are not stored in this site's R2. Request bodies exceeding 4.2 MB return 413, and invalid parameters return 400; image URLs disallow credentials, localhost/IP literals, and non-HTTPS schemes.
 - Returns unified product DTOs and pagination without exposing costs, raw upstream responses, or keys. Unsupported upstream responses return 502 without falling back to fake products.
@@ -290,7 +291,7 @@ Verified against HioBuy official `/v1/products/search` OpenAPI 1.0.8 on 2026-11-
 | --- | --- |
 | `sort` | `PRICE_ASC`, `PRICE_DESC`, `SALE_QTY_ASC`, `SALE_QTY_DESC`; omitted for default relevance sort |
 | `sort_field` / `sort_order` | `price`, `sales`, `credit` paired with `asc`/`desc`; also accepts full sort tokens and official aliases `bid`, `sale`, `monthSold`, `rePurchaseRate`. Full tokens carry their own direction; `credit` is 1688-only and ignored by Taobao |
-| `price_start` / `price_end` | CNY yuan, decimals allowed, non-negative, min cannot exceed max; no fen or customer-currency conversion |
+| `price_start` / `price_end` | CNY yuan, decimals allowed, non-negative, min cannot exceed max; customer selling price including markup; the server converts it to upstream cost. Returns 409 `PRICING_REQUIRED` when product pricing is not configured |
 | `ship_within_hours` | `0`, `24`, `48`; `0` means same-day dispatch; 1688-only, ignored by Taobao |
 | `experience_score_level` | 1688 experience score 1–4 |
 | `product_attrs` | Comma-separated 1688 tags, e.g. `isOnePsale,isOnePsaleFreePost,new7,new30,1688Selection,isQqyx` |

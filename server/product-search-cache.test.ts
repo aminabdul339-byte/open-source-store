@@ -46,7 +46,18 @@ it("does not reuse a missing or stale sale price after markup changes", async ()
   expect(fetcher).toHaveBeenCalledTimes(3);
 });
 
+it("converts customer selling-price ranges to upstream cost", async () => {
+  await expect(cachedProductSearch(db, "token", { ...base, price_end: 22.5 })).rejects.toMatchObject({ code: "PRICING_REQUIRED" });
+  await db.insert(productPricing).values({id:"current", currency:"USD", markupBps:1000, fixedCnyCents:50, serviceBps:0, serviceCnyCents:0, cnyPerCurrencyE4:72000, version:1, mutationId:"test", updatedAt:0, updatedBy:"test"});
+  await cachedProductSearch(db, "token", { ...base, price_start: 11.5, price_end: 22.5 });
+  const [, init] = fetcher.mock.lastCall as unknown as [string, RequestInit];
+  expect(JSON.parse(String(init.body))).toMatchObject({ price_start: 10, price_end: 20 });
+  expect(await cachedProductSearch(db, "token", { ...base, price_end: 0.1 })).toMatchObject({ items: [], total: 0 });
+  expect(fetcher).toHaveBeenCalledTimes(1);
+});
+
 it("separates all search parameters and authorization scopes", async () => {
+  await db.insert(productPricing).values({id:"current", currency:"USD", markupBps:1000, fixedCnyCents:50, serviceBps:0, serviceCnyCents:0, cnyPerCurrencyE4:72000, version:1, mutationId:"test", updatedAt:0, updatedBy:"test"});
   await cachedProductSearch(db, "test-token", base);
   const variants = [
     { keyword: "shoe" }, { channel: "taobao" }, { page: 2 }, { page_size: 10 }, { language: "zh" }, { user_id: "user2" },

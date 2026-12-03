@@ -13,8 +13,8 @@ export const productSearchInput = z.object({
   sort_field: z.enum(["price", "sales", "credit", ...sortTokens, "bid", "sale", "monthSold", "rePurchaseRate"]).optional()
     .describe("排序字段或完整排序标记。credit/rePurchaseRate 为 1688 复购率；淘宝忽略 credit。兼容 HioBuy 文档中的别名。"),
   sort_order: z.enum(["asc", "desc"]).optional().describe("统一字段的排序方向，上游默认 asc；完整排序标记已包含方向时忽略。"),
-  price_start: z.number().nonnegative().optional().describe("最低价格，人民币元，允许小数；不是分。"),
-  price_end: z.number().nonnegative().optional().describe("最高价格，人民币元，允许小数；不是分。"),
+  price_start: z.number().nonnegative().optional().describe("最低参考售价（含加价），人民币元，允许小数；不是分。服务端换算为进价后查询。"),
+  price_end: z.number().nonnegative().optional().describe("最高参考售价（含加价），人民币元，允许小数；不是分。服务端换算为进价后查询。"),
   ship_within_hours: z.union([z.literal(0), z.literal(24), z.literal(48)]).optional().describe("发货时效；0 表示当天发货，仅 1688 支持，淘宝忽略 0。"),
   experience_score_level: z.number().int().min(1).max(4).optional().describe("1688 体验评分等级 1–4；淘宝忽略。"),
   product_attrs: z.string().trim().max(2000).optional().describe("1688 商品标签，逗号分隔：isOnePsale,isOnePsaleFreePost,new7,new30,1688Selection,isQqyx。"),

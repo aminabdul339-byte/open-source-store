@@ -259,3 +259,18 @@ export function customerShipmentMatches(displayKey: string, filter: string) {
   if (filter === "completed") return displayKey === "completed" || displayKey === "delivered";
   return displayKey === filter;
 }
+
+/**
+ * Stored-field combinations that a customer shipment filter shows, derived from the display rules
+ * above so a database filter cannot drift from them. remote: null means unlinked, or a HioBuy
+ * status that is empty or unknown.
+ */
+export function customerShipmentFilterRules(filter: string) {
+  const all = Object.keys(SHIPMENT_LABELS) as CustomerShipmentStatus[];
+  return [null, ...HIOBUY_SHIPMENT_LIFECYCLE].map((remote) => ({
+    remote,
+    statuses: all.filter((status) =>
+      customerShipmentMatches(customerShipmentDisplay({ status, upstreamStatus: remote, linked: remote !== null }).key, filter),
+    ),
+  })).filter((rule) => rule.statuses.length > 0);
+}

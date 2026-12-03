@@ -52,6 +52,20 @@ describe('uploadId image search integration',()=>{
   expect(mocks.query.mock.calls[0][3]).toMatchObject({markupBps:1000,fixedCnyCents:50});
   const payload=mocks.query.mock.calls[0][2];expect(payload.image_url).toMatch(/^https:\/\/example.com\/api\/uploads\/image-access\//);expect(payload).not.toHaveProperty('uploadId');expect(payload).not.toHaveProperty('image_base64');
  });
+ it.each([
+  ['1688',{sort_field:'price',sort_order:'desc'}],['taobao',{sort_field:'PRICE_DESC'}],
+ ])('maps sorting and converts selling prices to cost for %s',async(channel,sort)=>{
+  const f=fixture();expect((await f.send({channel,uploadId:id,sort:'PRICE_DESC',price_start:11.5,price_end:22.5})).status).toBe(200);
+  const payload=mocks.query.mock.calls[0][2];expect(payload).toMatchObject({...sort,price_start:'10',price_end:'20'});expect(payload).not.toHaveProperty('sort');
+ });
+ it('returns no items without calling upstream when the range is below the minimum selling price',async()=>{
+  const f=fixture();const response=await f.send({channel:'1688',uploadId:id,price_end:0.1});
+  expect(response.status).toBe(200);expect(await response.json()).toMatchObject({data:{items:[],total:0}});expect(mocks.query).not.toHaveBeenCalled();
+ });
+ it('rejects filters for Weidian and reversed ranges',async()=>{
+  const f=fixture();for(const body of [{channel:'weidian',uploadId:id,sort:'PRICE_ASC'},{channel:'weidian',uploadId:id,price_end:5},{channel:'1688',uploadId:id,price_start:9,price_end:5}])expect((await f.send(body)).status).toBe(400);
+  expect(mocks.query).not.toHaveBeenCalled();
+ });
  it('preserves legacy input without reading R2',async()=>{
   const f=fixture();expect((await f.send({channel:'taobao',image_id:'upstream-image'})).status).toBe(200);expect(f.get).not.toHaveBeenCalled();expect(mocks.query.mock.calls[0][2].image_id).toBe('upstream-image');
  });

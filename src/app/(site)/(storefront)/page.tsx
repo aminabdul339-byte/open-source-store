@@ -1,85 +1,134 @@
 import { RouteLoading } from "@/components/route-loading";
 import HomePageClient from "./page-client";
-import { default as Service1 } from "@/assets/home/s1.svg";
-import { default as Service2 } from "@/assets/home/s2.svg";
-import { default as Service3 } from "@/assets/home/s3.svg";
-import { default as Service4 } from "@/assets/home/s4.svg";
-import { default as Service5 } from "@/assets/home/s5.svg";
-import { default as Service6 } from "@/assets/home/s6.svg";
-
+import { LocalizedLink } from "@/components/localized-link";
 import { MobileNavigation } from "@/components/layout/mobile-navigation";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
+
+const serviceAssetPath = "/assets/images/home/services";
 const services = [
   {
-    Icon: Service1,
+    icon: "purchasing",
     title: "Professional Purchasing",
     description:
-      "One-stop shopping on 1688,Taobao, WeChat Store; DIYorders supported",
+      "One-stop shopping on 1688, Taobao and Weidian DIY orders supported",
+    mobileDescription: "1688, Taobao and Weidian DIY orders supported",
   },
   {
-    Icon: Service2,
+    icon: "forwarding",
     title: "Forwarding Service",
-    description:
-      "Send items to HIOBUY warehouse; items can be combined and safely shipped",
+    description: "Send items to our warehouse; we combine them and ship safely",
+    mobileDescription: "Send items to our warehouse; we combine and ship them",
   },
   {
-    Icon: Service3,
-    title: "Full After-Sales",
-    description:
-      "Track order storage,inspection, and shippingorogress in real time",
-  },
-  {
-    Icon: Service4,
-    title: "Storage Service",
-    description:
-      "Up to 120 days storage, first90 days free; orders can be shipped together",
-  },
-  {
-    Icon: Service5,
+    icon: "qc",
     title: "Free QC & Inspection",
-    description: "Check item quality upon arrivaland provide inspection photos",
+    description: "We check quality on arrival and send you inspection photos",
+    mobileDescription: "Quality checked on arrival, with photos",
   },
   {
-    Icon: Service6,
+    icon: "storage",
+    title: "Storage Service",
+    description: "Up to 120 days of storage, the first 90 days free",
+    mobileDescription: "Up to 120 days; the first 90 days free",
+  },
+  {
+    icon: "packing",
     title: "Packing & Reinforcement",
     description:
-      "Cost-effective packagingbased on item size;professional handling forsafety",
+      "Packaging sized to your items, with extra protection when needed",
+    mobileDescription: "Sized to your items, extra protection when needed",
+  },
+  {
+    icon: "aftersales",
+    title: "Full After-Sales",
+    description: "Track storage, inspection and shipping progress in real time",
+    mobileDescription: "Track storage, QC and shipping in real time",
   },
 ] as const;
+
 export default async function Page() {
   const t = await getTranslations();
   return (
     <Suspense fallback={<RouteLoading />}>
       <>
-        <main className="min-w-0 flex-1">
+        <main className="min-w-0 flex-1 bg-[#F6F6F7]">
           <HomePageClient
             services={
-              <section className="bg-card m-[8px_0px_30px] rounded-[8px] p-[8px] lg:m-[16px_0px_30px] lg:rounded-[16px]">
-                <section>
-                  <h2 className="mb-6 text-center text-base font-semibold lg:text-xl">
+              <section className="grid min-w-0 gap-3 rounded-[16px] bg-white p-3.5 text-[#1D1D1F] lg:grid-cols-[380px_minmax(0,1fr)] lg:gap-5 lg:rounded-[20px] lg:p-6">
+                <div className="relative isolate flex flex-col gap-2 overflow-hidden rounded-[14px] bg-[linear-gradient(160deg,#FFF8EE_0%,#FFE8CC_100%)] px-4 py-[18px] lg:gap-3.5 lg:rounded-[18px] lg:px-[30px] lg:py-8">
+                  <span className="text-primary text-[11px] font-extrabold tracking-[0.12em] uppercase lg:text-xs">
                     {t("Our Service")}
+                  </span>
+                  <h2 className="max-w-[270px] text-[21px] leading-[1.2] font-extrabold tracking-[-0.02em] lg:max-w-none lg:text-[30px] lg:leading-[1.15]">
+                    {t("From purchase to your door, handled in one place")}
                   </h2>
-                  <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-6">
-                    {services.map(({ Icon, title, description }) => (
-                      <article
-                        key={title}
-                        className="flex h-full flex-col items-center text-center"
+                  <p className="max-w-[280px] text-[12.5px] leading-[1.55] text-[#5B5B60] lg:max-w-none lg:text-[14.5px] lg:leading-[1.6]">
+                    <span className="lg:hidden">
+                      {t("We buy, check, store, pack and ship for you")}
+                    </span>
+                    <span className="hidden lg:inline">
+                      {t(
+                        "We buy, check, store, pack and ship for you, so ordering from China feels like shopping at home",
+                      )}
+                    </span>
+                  </p>
+                  <div className="mt-1.5 flex flex-wrap items-start gap-2 lg:mt-auto lg:gap-2.5 lg:pt-[18px]">
+                    <LocalizedLink
+                      href="/blog/guide"
+                      className="bg-primary hover:bg-primary/90 rounded-full px-3.5 py-[9px] text-[12.5px] font-bold text-white focus-visible:outline-2 focus-visible:outline-offset-2 lg:px-5 lg:py-[11px] lg:text-sm"
+                    >
+                      {t("Beginner's Guide")}
+                    </LocalizedLink>
+                    <LocalizedLink
+                      href="/blog/service-fees"
+                      className="rounded-full bg-white px-3.5 py-[9px] text-[12.5px] font-bold ring-1 ring-black/8 hover:bg-[#F5F5F7] focus-visible:outline-2 focus-visible:outline-offset-2 lg:px-5 lg:py-[11px] lg:text-sm"
+                    >
+                      {t("Service & Fees")}
+                    </LocalizedLink>
+                  </div>
+                  <img
+                    src={serviceAssetPath + "/storage.png"}
+                    alt=""
+                    className="pointer-events-none absolute -end-[18px] top-1 -z-10 size-[84px] opacity-18 lg:-end-[26px] lg:top-1.5 lg:size-[120px]"
+                  />
+                </div>
+                <ul className="grid grid-cols-2 gap-2.5 lg:grid-cols-3 lg:gap-3.5">
+                  {services.map(
+                    (
+                      { icon, title, description, mobileDescription },
+                      index,
+                    ) => (
+                      <li
+                        key={icon}
+                        className="relative flex flex-col gap-1 rounded-[14px] border border-[#F0F0F2] bg-white px-3 pt-3 pb-3.5 hover:border-[#F2D3B3] hover:shadow-[0_12px_28px_rgba(150,70,10,0.10)] motion-safe:transition-[transform,box-shadow,border-color] motion-safe:hover:-translate-y-[3px] lg:gap-2 lg:rounded-[18px] lg:px-5 lg:pt-5 lg:pb-[22px]"
                       >
-                        <Icon
-                          className="text-primary size-8 shrink-0 lg:size-10"
+                        <span
                           aria-hidden="true"
+                          className="absolute end-3 top-2.5 text-[11px] font-bold text-[#C7C7CC] lg:end-[18px] lg:top-4 lg:text-[13px]"
+                        >
+                          {String(index + 1).padStart(2, "0")}
+                        </span>
+                        <img
+                          src={`${serviceAssetPath}/${icon}.png`}
+                          alt=""
+                          className="-ms-1 -mt-1 mb-0.5 size-14 lg:-ms-1.5 lg:-mt-1.5 lg:size-[72px]"
                         />
-                        <h3 className="mt-2 text-xs font-semibold text-gray-900 lg:text-sm">
+                        <h3 className="text-[13.5px] leading-[1.3] font-bold lg:text-base">
                           {t(title)}
                         </h3>
-                        <p className="mt-2 text-[10px] leading-relaxed text-gray-500 lg:text-xs">
-                          {t(description)}
+                        <p className="text-[11.5px] leading-normal text-[#6E6E73] lg:text-[13.5px] lg:leading-[1.6]">
+                          <span className="lg:hidden">
+                            {t(mobileDescription)}
+                          </span>
+                          <span className="hidden lg:inline">
+                            {t(description)}
+                          </span>
                         </p>
-                      </article>
-                    ))}
-                  </div>
-                </section>
+                      </li>
+                    ),
+                  )}
+                </ul>
               </section>
             }
             promotions={[

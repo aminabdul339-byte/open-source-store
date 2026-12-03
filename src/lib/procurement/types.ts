@@ -566,6 +566,12 @@ export interface ProcurementPurchaseQuote extends ProcurementQuoteAmounts {
 export interface ProcurementProductSearchRequest {
   channel: ProcurementProductChannel;
   keyword: string;
+  sort?: "PRICE_ASC" | "PRICE_DESC";
+  /** Customer selling price, CNY yuan. */
+  price_start?: number;
+  price_end?: number;
+  ship_within_hours?: 0 | 24 | 48;
+  product_attrs?: string;
   page: number;
   page_size: number;
   language: string;

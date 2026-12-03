@@ -1,4 +1,5 @@
 "use client";
+import { MAX_CART_SELECTION } from "@/domain/cart-limits";
 import { default as CartEmptyIllustration } from "@/assets/images/member-empty/cart.svg";
 import { fixImageUrl } from "@/lib/utils/image-url";
 import {
@@ -523,6 +524,13 @@ function Cart() {
       version,
     })),
   ];
+  const overSelectionLimit = previewItems.length > MAX_CART_SELECTION;
+  const selectionLimitNotice = overSelectionLimit
+    ? translate(
+        "{count} selected Submit up to {max} at a time, please order in batches",
+        { count: previewItems.length, max: MAX_CART_SELECTION },
+      )
+    : null;
   function cartPrice(sku: CartSku, quantity: number) {
     if (sku.unitPriceCents == null) return null;
     return {
@@ -657,7 +665,7 @@ function Cart() {
   };
 
   async function handleSubmitOrder() {
-    if (pending.current || !previewItems.length) return;
+    if (pending.current || !previewItems.length || overSelectionLimit) return;
     pending.current = true;
     setSubmitLoading(true);
     try {
@@ -1340,9 +1348,22 @@ className="mt-0.5"
 <DisclaimerContent prefix={translate("I agree and read")} items={disclaimerItems} className="text-sm text-gray-600" />
 </label> */}
 
+              {selectionLimitNotice && (
+                <p
+                  role="status"
+                  className="mt-4 rounded-lg bg-orange-50 px-3 py-2 text-sm text-orange-800"
+                >
+                  {selectionLimitNotice}
+                </p>
+              )}
               <Button
                 className="mt-4 h-11 w-full"
-                disabled={!previewItems.length || submitLoading || mutating}
+                disabled={
+                  !previewItems.length ||
+                  overSelectionLimit ||
+                  submitLoading ||
+                  mutating
+                }
                 onClick={handleSubmitOrder}
               >
                 {submitLoading ? (
@@ -1356,61 +1377,81 @@ className="mt-0.5"
         </div>
       </div>
 
+      {/* Keep the last item reachable while the notice makes the bar taller. */}
+      {selectionLimitNotice && !mobileEditMode && (
+        <div aria-hidden className="h-12 lg:hidden" />
+      )}
+
       {/* 移动端底部固定栏 */}
       <div
-        className="safe-area-pb fixed start-0 end-0 z-40 flex items-center justify-between gap-4 border-t bg-white px-4 py-3 shadow-[0_-2px_8px_rgba(0,0,0,0.06)] lg:hidden"
+        className="safe-area-pb fixed start-0 end-0 z-40 border-t bg-white shadow-[0_-2px_8px_rgba(0,0,0,0.06)] lg:hidden"
         style={{ bottom: MOBILE_CART_ACTION_BOTTOM }}
       >
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-3">
-            <Checkbox
-              id="cart-mobile-select-all"
-              checked={allSelected}
-              onCheckedChange={(c) => toggleAll(c === true)}
-            />
-            <label
-              htmlFor="cart-mobile-select-all"
-              className="shrink-0 cursor-pointer text-sm font-medium text-gray-900 uppercase"
-            >
-              {translate("ALL")}
-            </label>
-            <p className="flex-1 text-end text-lg font-bold text-gray-900">
-              <bdi dir="ltr">
-                {selectedGoodsTotal == null
-                  ? "—"
-                  : priceConvert(selectedGoodsTotal, {
-                      useSymbol: true,
-                      needShow: true,
-                    })}
-              </bdi>
+        {selectionLimitNotice && !mobileEditMode && (
+          <p
+            role="status"
+            className="bg-orange-50 px-4 py-2 text-xs text-orange-800"
+          >
+            {selectionLimitNotice}
+          </p>
+        )}
+        <div className="flex items-center justify-between gap-4 px-4 py-3">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-3">
+              <Checkbox
+                id="cart-mobile-select-all"
+                checked={allSelected}
+                onCheckedChange={(c) => toggleAll(c === true)}
+              />
+              <label
+                htmlFor="cart-mobile-select-all"
+                className="shrink-0 cursor-pointer text-sm font-medium text-gray-900 uppercase"
+              >
+                {translate("ALL")}
+              </label>
+              <p className="flex-1 text-end text-lg font-bold text-gray-900">
+                <bdi dir="ltr">
+                  {selectedGoodsTotal == null
+                    ? "—"
+                    : priceConvert(selectedGoodsTotal, {
+                        useSymbol: true,
+                        needShow: true,
+                      })}
+                </bdi>
+              </p>
+            </div>
+            <p className="text-end text-xs whitespace-nowrap text-gray-500">
+              {translate("Total (excluding shipping cost)")}
             </p>
           </div>
-          <p className="text-end text-xs whitespace-nowrap text-gray-500">
-            {translate("Total (excluding shipping cost)")}
-          </p>
+          {mobileEditMode ? (
+            <Button
+              className="h-11 shrink-0 gap-1.5 rounded-full bg-red-500 px-4 font-semibold text-white hover:bg-red-600"
+              disabled={selectedIds.length === 0}
+              onClick={() => openDeleteConfirm(selectedIds)}
+            >
+              <Trash2 className="h-4 w-4 shrink-0" />
+              <span>
+                {translate("Delete selected")}({selectedIds.length})
+              </span>
+            </Button>
+          ) : (
+            <Button
+              className="bg-primary hover:bg-primary/90 h-11 shrink-0 rounded-full px-2 font-semibold text-white"
+              disabled={
+                !previewItems.length ||
+                overSelectionLimit ||
+                submitLoading ||
+                mutating
+              }
+              onClick={handleSubmitOrder}
+            >
+              {submitLoading
+                ? translate("Submitting…")
+                : translate("Submit Order")}
+            </Button>
+          )}
         </div>
-        {mobileEditMode ? (
-          <Button
-            className="h-11 shrink-0 gap-1.5 rounded-full bg-red-500 px-4 font-semibold text-white hover:bg-red-600"
-            disabled={selectedIds.length === 0}
-            onClick={() => openDeleteConfirm(selectedIds)}
-          >
-            <Trash2 className="h-4 w-4 shrink-0" />
-            <span>
-              {translate("Delete selected")}({selectedIds.length})
-            </span>
-          </Button>
-        ) : (
-          <Button
-            className="bg-primary hover:bg-primary/90 h-11 shrink-0 rounded-full px-2 font-semibold text-white"
-            disabled={!previewItems.length || submitLoading || mutating}
-            onClick={handleSubmitOrder}
-          >
-            {submitLoading
-              ? translate("Submitting…")
-              : translate("Submit Order")}
-          </Button>
-        )}
       </div>
 
       {/* 删除确认弹窗 */}

@@ -351,7 +351,7 @@ app.post("/api/notifications/read", async (c) => ok(c, await markNotificationsRe
 app.get("/api/packages", async (c) => {
   const page = Math.max(1, Number(c.req.query("page") ?? 1) || 1);
   const pageSize = Math.min(50, Math.max(1, Number(c.req.query("pageSize") ?? 20) || 20));
-  return ok(c, await listPackages(c.get("db"), c.get("user").id, c.req.query("status") ?? "all", c.req.query("q") ?? "", page, pageSize));
+  return ok(c, await listPackages(c.get("db"), c.get("user").id, c.req.query("status") ?? "all", c.req.query("q") ?? "", page, pageSize, c.req.query("all") === "1"));
 });
 
 app.get("/api/packages/services/catalog", async (c) =>

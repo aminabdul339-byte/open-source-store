@@ -28,6 +28,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { MemberEmptyState } from "@/components/features/account/member-empty-state";
+import { MemberListFooter } from "@/components/features/account/member-list-footer";
 import {
   LogisticsLoadState,
   checkoutPath,
@@ -35,6 +36,7 @@ import {
 } from "@/components/features/logistics/procurement-logistics";
 import { useTranslations } from "next-intl";
 import { getErrorMessage } from "@/lib/error-message";
+import { useMemberList } from "@/hooks/use-member-list";
 import { useProcurementResource } from "@/hooks/use-procurement-resource";
 import {
   createProcurementCheckout,
@@ -55,7 +57,7 @@ import { useLocaleStore } from "@/stores/locale-store";
 import dayjs from "dayjs";
 import { ArrowRight, ChevronDown, Copy, Truck } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 const shipmentStatuses = [
   "all",
@@ -200,28 +202,21 @@ export default function PageClient() {
   const mounted = useHydrated();
   const searchParams = useSearchParams();
   const routeStatus = Number(searchParams.get("status") ?? 0);
-  const [activeTab, setActiveTab] = useState(
-    shipmentStatuses[routeStatus] ? routeStatus : 0,
+  const result = useMemberList(
+    getProcurementShipments,
+    (): ProcurementListQuery => ({
+      page: 1,
+      pageSize,
+      status: shipmentStatuses[routeStatus] ?? shipmentStatuses[0],
+      q: "",
+    }),
   );
-  const [query, setQuery] = useState<ProcurementListQuery>({
-    page: 1,
-    pageSize,
-    status: shipmentStatuses[activeTab],
-    q: "",
-  });
-  const result = useProcurementResource(getProcurementShipments, query);
-  const [additional, setAdditional] = useState<ProcurementShipment[]>([]);
-  const [mobilePage, setMobilePage] = useState(1);
-  const [mobileLoadingMore, setMobileLoadingMore] = useState(false);
-  const [mobileError, setMobileError] = useState<Error>();
-  const mobileRequest = useRef(0);
-  const orders = [
-    ...(result.data?.items ?? []),
-    ...(isMobile ? additional : []),
-  ].map(shipmentRow);
-  const total = result.data?.total ?? 0;
-  const hasMoreMobile =
-    mobilePage * (result.data?.pageSize ?? query.pageSize) < total;
+  const { query, setQuery, total } = result;
+  const activeTab = Math.max(
+    0,
+    shipmentStatuses.findIndex((status) => status === query.status),
+  );
+  const orders = result.items.map(shipmentRow);
   const [trackingOrder, setTrackingOrder] = useState<ShipmentRow>();
   const tracking = useProcurementResource(
     getProcurementTracking,
@@ -240,79 +235,28 @@ export default function PageClient() {
     }[]
   >([]);
   const [packPhotoIndex, setPackPhotoIndex] = useState(0);
-  const handlePackPhotoClick = useCallback(
-    (pics: ShipmentRow["pack_pictures"], index: number) => {
-      const urls = pics.map((p) => p.full_path);
-      setPackPhotoSlides(urls.map((src) => ({ src: fixImageUrl(src) })));
-      setPackPhotoIndex(index);
-      setPackPhotoLightboxOpen(true);
-    },
-    [],
-  );
+  function handlePackPhotoClick(
+    pics: ShipmentRow["pack_pictures"],
+    index: number,
+  ) {
+    setPackPhotoSlides(
+      pics.map((pic) => ({ src: fixImageUrl(pic.full_path) })),
+    );
+    setPackPhotoIndex(index);
+    setPackPhotoLightboxOpen(true);
+  }
   function handlePageChange(
     page: number,
     pageSize: number,
     status = activeTab,
   ) {
-    mobileRequest.current++;
-    setAdditional([]);
-    setMobilePage(page);
-    setMobileLoadingMore(false);
-    setMobileError(undefined);
     setQuery({ page, pageSize, status: shipmentStatuses[status], q: "" });
   }
 
   function handleTabChange(status: number) {
     if (status === activeTab) return;
-    setActiveTab(status);
     handlePageChange(1, query.pageSize, status);
   }
-
-  const loadMoreMobile = useCallback(async () => {
-    if (mobileLoadingMore || !hasMoreMobile) return;
-    const request = ++mobileRequest.current;
-    setMobileLoadingMore(true);
-    setMobileError(undefined);
-    try {
-      const next = await getProcurementShipments({
-        ...query,
-        page: mobilePage + 1,
-      });
-      if (request !== mobileRequest.current) return;
-      setAdditional((current) => [...current, ...next.items]);
-      setMobilePage(next.page);
-    } catch (error) {
-      if (request === mobileRequest.current)
-        setMobileError(
-          error instanceof Error ? error : new Error(t("Request failed")),
-        );
-    } finally {
-      if (request === mobileRequest.current) setMobileLoadingMore(false);
-    }
-  }, [mobileLoadingMore, hasMoreMobile, query, mobilePage, t]);
-  const loadMoreRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const sentinel = loadMoreRef.current;
-    if (
-      !isMobile ||
-      !sentinel ||
-      !hasMoreMobile ||
-      mobileLoadingMore ||
-      mobileError
-    )
-      return;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          observer.disconnect();
-          void loadMoreMobile();
-        }
-      },
-      { rootMargin: "200px" },
-    );
-    observer.observe(sentinel);
-    return () => observer.disconnect();
-  }, [isMobile, hasMoreMobile, mobileLoadingMore, mobileError, loadMoreMobile]);
 
   function handleCopyOrderSn(value: string) {
     void copyToClipboard(value, {
@@ -831,24 +775,7 @@ export default function PageClient() {
                   );
                 })}
 
-                {hasMoreMobile && <div ref={loadMoreRef} className="h-px" />}
-                {mobileError && (
-                  <LogisticsLoadState
-                    loading={false}
-                    error={mobileError}
-                    reload={() => void loadMoreMobile()}
-                  />
-                )}
-                {mobileLoadingMore && (
-                  <div className="flex justify-center py-4">
-                    <Spinner />
-                  </div>
-                )}
-                {!hasMoreMobile && orders.length > 0 && (
-                  <div className="py-4 text-center text-sm text-gray-500">
-                    {t("No more data")}
-                  </div>
-                )}
+                <MemberListFooter {...result} />
               </div>
             </>
           )}

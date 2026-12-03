@@ -83,27 +83,18 @@ export function SiteHeader() {
           bindFileInput={bindFileInput}
           props={props}
           runtime={runtime}
-          variant="primary"
+          variant="white"
         />
 
-        <div className="bg-primary hidden w-full lg:block">
-          <ResponsiveContentFrame className="flex items-center justify-between gap-4 py-3">
-            <div className="flex min-w-0 items-center gap-3">
+        <div className="hidden w-full border-b border-[#EDEDEF] bg-white text-[#1D1D1F] lg:block">
+          <ResponsiveContentFrame className="flex min-h-[67px] items-center justify-between gap-2 px-3">
+            <div className="flex min-w-0 items-center gap-3 xl:gap-7">
               <LocalizedLink className="shrink-0" href={props.logoLink || "/"}>
                 {!!runtime.logo?.url && (
                   <img
                     alt={runtime.logo.alt || "Logo"}
-                    className="object-contain"
+                    className="h-[34px] w-auto max-w-[130px] object-contain"
                     src={runtime.logo.url}
-                    style={{
-                      width: runtime.logo.width
-                        ? `${Math.min(runtime.logo.width, 130)}px`
-                        : "auto",
-                      height: runtime.logo.height
-                        ? `${runtime.logo.height}px`
-                        : "auto",
-                      maxWidth: "130px",
-                    }}
                   />
                 )}
               </LocalizedLink>
@@ -116,8 +107,8 @@ export function SiteHeader() {
                       key={`${item.label}-${index}`}
                       className={
                         active
-                          ? "rounded-full bg-[#111111] px-4 py-1 text-base font-semibold whitespace-nowrap text-white transition-colors hover:bg-white/15 rtl:px-3 rtl:text-sm"
-                          : "rounded-full px-4 py-1 text-base font-semibold whitespace-nowrap text-white transition-colors hover:bg-white/15 rtl:px-3 rtl:text-sm"
+                          ? "text-primary rounded-full px-2.5 py-2 text-[15px] font-semibold whitespace-nowrap xl:px-4"
+                          : "rounded-full px-2.5 py-2 text-[15px] font-semibold whitespace-nowrap transition-colors hover:bg-black/5 xl:px-4"
                       }
                       item={item}
                     />
@@ -126,13 +117,14 @@ export function SiteHeader() {
               </div>
             </div>
 
-            <div className="flex items-center gap-2 md:gap-3">
+            <div className="flex items-center gap-1 xl:gap-3.5">
               <button
                 type="button"
-                className="hidden rounded-full text-white transition-colors hover:bg-white/15 lg:inline-flex lg:p-2"
+                className="inline-flex size-10 items-center justify-center rounded-full transition-colors hover:bg-black/5"
+                aria-label={translateUi("Search")}
                 onClick={() => runtime.setSearchDrawerOpen(true)}
               >
-                <Search className="h-6 w-6" />
+                <Search className="size-5" />
               </button>
 
               <div
@@ -155,9 +147,9 @@ export function SiteHeader() {
                         event.preventDefault();
                         runtime.openLocalePopover();
                       }}
-                      className="flex items-center gap-2 rounded-full px-3 py-2 text-sm text-white/95 transition-colors outline-none hover:bg-white/15 focus-visible:bg-white/15 focus-visible:outline-none"
+                      className="flex items-center gap-1.5 rounded-full px-2 py-2 text-[13px] transition-colors hover:bg-black/5"
                     >
-                      <Globe className="h-5 w-5" />
+                      <Globe className="size-[18px]" />
                       <bdi className="whitespace-nowrap">
                         {runtime.localeSummary}
                       </bdi>
@@ -198,14 +190,14 @@ export function SiteHeader() {
                                 style={
                                   selected
                                     ? {
-                                      background: "var(--primary)",
-                                      borderColor: "var(--primary)",
-                                      color: "#ffffff",
-                                    }
+                                        background: "var(--primary)",
+                                        borderColor: "var(--primary)",
+                                        color: "#ffffff",
+                                      }
                                     : {
-                                      borderColor: "#D9D9D9",
-                                      color: "#333333",
-                                    }
+                                        borderColor: "#D9D9D9",
+                                        color: "#333333",
+                                      }
                                 }
                                 onClick={() =>
                                   runtime.setPendingLanguage(lang.code)
@@ -232,14 +224,14 @@ export function SiteHeader() {
                                 style={
                                   selected
                                     ? {
-                                      background: "var(--primary)",
-                                      borderColor: "var(--primary)",
-                                      color: "#ffffff",
-                                    }
+                                        background: "var(--primary)",
+                                        borderColor: "var(--primary)",
+                                        color: "#ffffff",
+                                      }
                                     : {
-                                      borderColor: "#D9D9D9",
-                                      color: "#333333",
-                                    }
+                                        borderColor: "#D9D9D9",
+                                        color: "#333333",
+                                      }
                                 }
                                 onClick={() => runtime.setPendingCurrency(code)}
                               >
@@ -263,15 +255,18 @@ export function SiteHeader() {
               </div>
 
               <LocalizedLink
-                className="relative rounded-full p-2 text-white transition-colors hover:bg-white/15"
+                className="relative flex size-10 items-center justify-center rounded-full transition-colors hover:bg-black/5"
+                aria-label={translateUi("Cart, {count} items", {
+                  count: runtime.cartCount,
+                })}
                 href="/cart"
               >
                 {runtime.cartCount > 0 && (
-                  <span className="absolute -end-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-white px-1 text-[11px] font-bold text-[var(--primary)]">
+                  <span className="bg-primary absolute -end-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-bold text-white">
                     {runtime.cartCount > 99 ? "99+" : runtime.cartCount}
                   </span>
                 )}
-                <ShoppingCart className="h-6 w-6" />
+                <ShoppingCart className="size-[22px]" />
               </LocalizedLink>
 
               <div className="hidden shrink-0 lg:flex lg:items-center lg:gap-2">
@@ -293,7 +288,7 @@ export function SiteHeader() {
                           className="rounded-full transition-[filter] outline-none focus-visible:brightness-90 focus-visible:outline-none"
                         >
                           <AccountAvatar
-                            className="h-9 w-9 text-base"
+                            className="bg-primary h-9 w-9 text-base text-white"
                             name={runtime.avatarName}
                             email={runtime.clientUser.email}
                             src={runtime.clientUser.avatar}
@@ -360,13 +355,13 @@ export function SiteHeader() {
                 ) : (
                   <>
                     <LocalizedLink
-                      className="rounded-full bg-white px-5 py-2 text-sm font-semibold text-[var(--primary)]"
+                      className="rounded-full border-[1.5px] border-[#D2D2D7] px-4 py-2 text-sm font-semibold whitespace-nowrap transition-colors hover:bg-black/5 xl:px-[18px]"
                       href="/login"
                     >
                       {translateUi.raw("Login")}
                     </LocalizedLink>
                     <LocalizedLink
-                      className="rounded-full border border-white px-5 py-2 text-sm font-semibold text-white"
+                      className="bg-primary hover:bg-primary/90 rounded-full px-4 py-[9.5px] text-sm font-semibold whitespace-nowrap text-white transition-colors xl:px-5"
                       href="/register"
                     >
                       {translateUi.raw("Sign Up")}
@@ -382,13 +377,13 @@ export function SiteHeader() {
           runtime.isHomePage &&
           runtime.visibleCategories.length > 0 && (
             <div
-              className="relative hidden bg-black lg:block"
+              className="relative hidden border-b border-[#EDEDEF] bg-white lg:block"
               onMouseLeave={() => runtime.setCategoryMegaOpen(false)}
             >
-              <ResponsiveContentFrame className="flex items-center gap-3 py-2">
+              <ResponsiveContentFrame className="flex h-[45px] items-center gap-3 px-3">
                 <button
                   type="button"
-                  className="inline-flex shrink-0 items-center gap-2 rounded-full bg-white/12 px-4 py-2 text-sm font-semibold text-white md:hidden"
+                  className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-[#1D1D1F] px-3.5 py-[7px] text-[13px] font-bold text-white md:hidden"
                   onClick={() => runtime.setCategorySheetOpen(true)}
                 >
                   <LayoutGrid className="h-4 w-4" />
@@ -396,7 +391,7 @@ export function SiteHeader() {
                 </button>
                 <button
                   type="button"
-                  className="hidden shrink-0 items-center gap-2 rounded-full bg-white/12 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-white/20 md:inline-flex"
+                  className="hidden shrink-0 items-center gap-2 rounded-lg bg-[#1D1D1F] px-3.5 py-[7px] text-[13px] font-bold text-white transition-colors hover:bg-[#353538] md:inline-flex"
                   onMouseEnter={() => {
                     runtime.setActiveCategoryIndex((current) =>
                       current < runtime.visibleCategories.length ? current : 0,
@@ -415,7 +410,7 @@ export function SiteHeader() {
                 </button>
                 <div
                   ref={bindCategoryScroll}
-                  className="hide-scrollbar flex min-w-0 flex-1 gap-8 overflow-x-auto"
+                  className="hide-scrollbar flex min-w-0 flex-1 items-center gap-1 overflow-x-auto"
                 >
                   {runtime.visibleCategories.map((item) => (
                     <CategoryLink key={item.id} category={item} />
@@ -425,7 +420,7 @@ export function SiteHeader() {
                   <button
                     type="button"
                     aria-label={translateUi.raw("Scroll categories to start")}
-                    className="flex h-8 w-7 items-center justify-center rounded-md text-white transition-colors hover:bg-white/15 disabled:cursor-default disabled:opacity-35"
+                    className="flex h-8 w-7 items-center justify-center rounded-md text-[#4A4A50] transition-colors hover:bg-black/5 disabled:cursor-default disabled:opacity-35"
                     disabled={!runtime.categoryCanScrollLeft}
                     onClick={() => runtime.scrollCategories("start")}
                   >
@@ -434,7 +429,7 @@ export function SiteHeader() {
                   <button
                     type="button"
                     aria-label={translateUi.raw("Scroll categories to end")}
-                    className="flex h-8 w-7 items-center justify-center rounded-md text-white transition-colors hover:bg-white/15 disabled:cursor-default disabled:opacity-35"
+                    className="flex h-8 w-7 items-center justify-center rounded-md text-[#4A4A50] transition-colors hover:bg-black/5 disabled:cursor-default disabled:opacity-35"
                     disabled={!runtime.categoryCanScrollRight}
                     onClick={() => runtime.scrollCategories("end")}
                   >
@@ -462,11 +457,11 @@ export function SiteHeader() {
                             style={
                               runtime.activeCategoryIndex === index
                                 ? {
-                                  background:
-                                    "color-mix(in srgb, var(--primary) 7%, white)",
-                                  color: "var(--primary)",
-                                  fontWeight: 600,
-                                }
+                                    background:
+                                      "color-mix(in srgb, var(--primary) 7%, white)",
+                                    color: "var(--primary)",
+                                    fontWeight: 600,
+                                  }
                                 : undefined
                             }
                             onMouseEnter={() =>

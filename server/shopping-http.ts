@@ -10,6 +10,7 @@ import { imageSearchInput, sellerSearchInput } from "../src/domain/shopping";
 import { parseInput } from "./operations-input";
 import { purchaseToken } from "./purchase-http";
 import { readProductDisplayPolicy } from "./product-billing";
+import { sellingRangeToCost } from "../src/domain/product-display-pricing";
 import { queryProducts } from "./purchase-products";
 import { countCart, addCartItem, addFavorite, listShopping, previewCart, removeShopping, updateCartItem } from "./shopping";
 import { allowQuoteAttempt } from "./quote-limit";
@@ -34,8 +35,20 @@ shoppingClient.post("/products/seller/search", async c => {
   return ok(c, await queryProducts(await token(c), "sellerSearch", input, await readProductDisplayPolicy(c.get("db"))));
 });
 shoppingClient.post("/products/search-by-image", async c => {
-  const input = await resolveImageSearchUpload(c.env.PHOTOS, c.get("user").id, parseInput(imageSearchInput, await c.req.json()), {secret:c.env.BETTER_AUTH_SECRET,appUrl:c.env.APP_URL ?? ""});
-  return ok(c, await queryProducts(await token(c), "imageSearch", input, await readProductDisplayPolicy(c.get("db"))));
+  const { sort, price_start, price_end, ...parsed } = parseInput(imageSearchInput, await c.req.json());
+  const policy = await readProductDisplayPolicy(c.get("db"));
+  const filters: Record<string, string> = {};
+  if (sort) Object.assign(filters, parsed.channel === "1688" ? { sort_field: "price", sort_order: sort === "PRICE_ASC" ? "asc" : "desc" } : { sort_field: sort });
+  if (price_start !== undefined || price_end !== undefined) {
+    // Customers filter by selling price; upstream filters by cost and expects string amounts.
+    if (!policy) throw new AppError("PRICING_REQUIRED", "Product prices are not configured.", 409);
+    const cost = sellingRangeToCost({ start: price_start, end: price_end }, policy);
+    if (!cost) return ok(c, { items: [], page: parsed.page, pageSize: parsed.page_size, total: 0 });
+    if (cost.start !== undefined) filters.price_start = String(cost.start);
+    if (cost.end !== undefined) filters.price_end = String(cost.end);
+  }
+  const input = await resolveImageSearchUpload(c.env.PHOTOS, c.get("user").id, parsed, {secret:c.env.BETTER_AUTH_SECRET,appUrl:c.env.APP_URL ?? ""});
+  return ok(c, await queryProducts(await token(c), "imageSearch", { ...input, ...filters }, policy));
 });
 shoppingClient.get("/cart/count", async c => ok(c, await countCart(c.get("db"), c.get("user").id)));
 shoppingClient.get("/cart", async c => ok(c, await listCart(c.get("db"), c.get("user").id, () => token(c))));

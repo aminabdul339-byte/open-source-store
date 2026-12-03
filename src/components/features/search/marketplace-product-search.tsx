@@ -79,6 +79,21 @@ const SOURCE_TABS = [
 ] as const;
 const PRICE_INPUT_CLASS =
   "h-9 rounded-[9px] border-[#D1D5DB] bg-white px-3 text-sm shadow-none outline-none focus:border-primary focus:ring-0 focus-visible:ring-0 focus-visible:ring-offset-0";
+// Filters with a documented HioBuy keyword-search field (1688 only). Others stay hidden until confirmed.
+const SHIP_HOURS: Record<string, 0 | 24 | 48> = {
+  shipInToday: 0,
+  shipIn24Hours: 24,
+  shipIn48Hours: 48,
+};
+const PRODUCT_ATTRS = ["isQqyx", "1688Selection"];
+const isSupportedFilter = (value: string) =>
+  value in SHIP_HOURS || PRODUCT_ATTRS.includes(value);
+const parsePrice = (value: string) => {
+  const price = Number(value);
+  return value.trim() && Number.isFinite(price) && price >= 0
+    ? Math.min(price, 999999)
+    : undefined;
+};
 const DEFAULT_PARAMS = {
   keyword: "",
   img: "",
@@ -412,12 +427,25 @@ export function MarketplaceProductSearch() {
   const fetchList = useCallback(
     async (page: number): Promise<ProductSearchPage> => {
       const req = buildRequestParams(page);
+      const canFilter = req.platform !== "weidian";
+      const sort = !canFilter
+        ? undefined
+        : req.sort === "_bid2"
+          ? "PRICE_ASC"
+          : req.sort === "bid2"
+            ? "PRICE_DESC"
+            : undefined;
+      const priceStart = canFilter ? parsePrice(req.priceStart) : undefined;
+      const priceEnd = canFilter ? parsePrice(req.priceEnd) : undefined;
       if (req.img) {
         const imageUrl = /^https?:\/\//i.test(req.img) ? req.img : undefined;
         return searchProductsByImage({
           channel: req.platform,
           uploadId: imageUrl ? undefined : req.img,
           imageUrl,
+          sort,
+          priceStart,
+          priceEnd,
           page,
           page_size: req.page_size,
           language,
@@ -425,9 +453,17 @@ export function MarketplaceProductSearch() {
       }
       const keyword = req.keyword.trim();
       if (!keyword) return { items: [], total: 0, hasMore: false };
+      const filters = req.platform === "1688" ? req.filter : [];
+      const shipping = filters.find((value) => value in SHIP_HOURS);
+      const attrs = filters.filter((value) => PRODUCT_ATTRS.includes(value));
       return searchProducts({
         channel: req.platform,
         keyword,
+        sort,
+        price_start: priceStart,
+        price_end: priceEnd,
+        ship_within_hours: shipping ? SHIP_HOURS[shipping] : undefined,
+        product_attrs: attrs.length ? attrs.join(",") : undefined,
         page,
         page_size: req.page_size,
         language,
@@ -490,6 +526,7 @@ export function MarketplaceProductSearch() {
   const isLoading = loading;
   const priceRangeActive = Boolean(params.priceStart || params.priceEnd);
   const sortActive = params.sort !== "best_match";
+  const showFilters = params.platform === "1688" && !params.img;
   const filterCount = params.filter.length;
   const filterActive = filterCount > 0;
   const setFilterValue = (value: string) => {
@@ -497,7 +534,13 @@ export function MarketplaceProductSearch() {
       const active = prev.filter.includes(value);
       const next = active
         ? prev.filter.filter((item) => item !== value)
-        : [...prev.filter, value];
+        : [
+            // Shipping times are one choice; the rest can be combined.
+            ...prev.filter.filter(
+              (item) => !(value in SHIP_HOURS && item in SHIP_HOURS),
+            ),
+            value,
+          ];
       return { ...prev, filter: next, page: 1 };
     });
   };
@@ -539,10 +582,18 @@ export function MarketplaceProductSearch() {
     }
   };
   const applyPrice = () => {
+    let start = parsePrice(draftPriceStart);
+    let end = parsePrice(draftPriceEnd) || undefined;
+    if (start !== undefined && end !== undefined && start > end)
+      [start, end] = [end, start];
+    const priceStart = start === undefined ? "" : String(start);
+    const priceEnd = end === undefined ? "" : String(end);
+    setDraftPriceStart(priceStart);
+    setDraftPriceEnd(priceEnd);
     setParams((prev) => ({
       ...prev,
-      priceStart: draftPriceStart.trim(),
-      priceEnd: draftPriceEnd.trim(),
+      priceStart,
+      priceEnd,
       page: 1,
     }));
     setPricePopoverOpen(false);
@@ -589,7 +640,12 @@ export function MarketplaceProductSearch() {
       title: t("Service Quality"),
       options: [{ label: t("Certified Factory"), value: "certifiedFactory" }],
     },
-  ];
+  ]
+    .map((group) => ({
+      ...group,
+      options: group.options.filter(({ value }) => isSupportedFilter(value)),
+    }))
+    .filter((group) => group.options.length > 0);
   return (
     <section className="w-full">
       <BlockedWordsRiskDialog
@@ -680,7 +736,7 @@ export function MarketplaceProductSearch() {
         })}
       </div>
 
-      {params.img && (
+      {params.platform !== "weidian" && (
         <>
           <div className="mb-4 hidden items-center justify-between gap-4 md:flex">
             <div className="flex flex-wrap items-center gap-2">
@@ -693,7 +749,7 @@ export function MarketplaceProductSearch() {
                     page: 1,
                   }))
                 }
-                className={filterButtonClass(true)}
+                className={filterButtonClass(!sortActive)}
               >
                 {t("Comprehensive")}
               </button>
@@ -804,19 +860,21 @@ export function MarketplaceProductSearch() {
                 </PopoverContent>
               </Popover>
 
-              <button
-                type="button"
-                onClick={() => setFilterOpen((open) => !open)}
-                className={filterButtonClass(filterActive)}
-              >
-                {t("Filter")}
-                <SlidersHorizontal className="h-4 w-4" />
-                {filterCount > 0 && (
-                  <span className="absolute -end-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#ff6a00] px-1 text-[10px] leading-none font-bold text-white">
-                    {filterCount}
-                  </span>
-                )}
-              </button>
+              {showFilters && (
+                <button
+                  type="button"
+                  onClick={() => setFilterOpen((open) => !open)}
+                  className={filterButtonClass(filterActive)}
+                >
+                  {t("Filter")}
+                  <SlidersHorizontal className="h-4 w-4" />
+                  {filterCount > 0 && (
+                    <span className="absolute -end-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#ff6a00] px-1 text-[10px] leading-none font-bold text-white">
+                      {filterCount}
+                    </span>
+                  )}
+                </button>
+              )}
             </div>
 
             <button
@@ -874,43 +932,27 @@ export function MarketplaceProductSearch() {
             </button>
           </div>
 
-          {filterOpen && (
+          {showFilters && filterOpen && (
             <div className="mb-5 hidden rounded-lg border border-[#d7d7d7] bg-white px-4 py-3 md:block">
-              <div className="flex flex-wrap items-center gap-3">
-                <div className="me-1 min-w-24 text-sm font-medium text-[#333333]">
-                  {t("Service Quality")}
-                </div>
-                <ToggleChip
-                  active={params.filter.includes("certifiedFactory")}
-                  onClick={() => setFilterValue("certifiedFactory")}
+              {filterGroups.map((group) => (
+                <div
+                  key={group.title}
+                  className="flex flex-wrap items-center gap-3"
                 >
-                  {t("Certified Factory")}
-                </ToggleChip>
-              </div>
-              <div className="mt-4 flex flex-wrap items-center gap-3">
-                <div className="me-1 min-w-24 text-sm font-medium text-[#333333]">
-                  {t("Service Guarantee")}
+                  <div className="me-1 min-w-24 text-sm font-medium text-[#333333]">
+                    {group.title}
+                  </div>
+                  {group.options.map((option) => (
+                    <ToggleChip
+                      key={option.value}
+                      active={params.filter.includes(option.value)}
+                      onClick={() => setFilterValue(option.value)}
+                    >
+                      {option.label}
+                    </ToggleChip>
+                  ))}
                 </div>
-                {[
-                  { label: t("Ships Today"), value: "shipInToday" },
-                  { label: t("Curated"), value: "isQqyx" },
-                  { label: t("Selection 1688"), value: "1688Selection" },
-                  { label: t("Ships in 24 hrs"), value: "shipIn24Hours" },
-                  { label: t("Ships in 48 hrs"), value: "shipIn48Hours" },
-                  {
-                    label: t("7-Day No Reason Return"),
-                    value: "noReason7DReturn",
-                  },
-                ].map((option) => (
-                  <ToggleChip
-                    key={option.value}
-                    active={params.filter.includes(option.value)}
-                    onClick={() => setFilterValue(option.value)}
-                  >
-                    {option.label}
-                  </ToggleChip>
-                ))}
-              </div>
+              ))}
             </div>
           )}
 
@@ -980,29 +1022,30 @@ export function MarketplaceProductSearch() {
                   </div>
                 </div>
 
-                {filterGroups.map((group) => (
-                  <div key={group.title}>
-                    <div className="mb-2 text-sm text-[#666666]">
-                      {group.title}
+                {showFilters &&
+                  filterGroups.map((group) => (
+                    <div key={group.title}>
+                      <div className="mb-2 text-sm text-[#666666]">
+                        {group.title}
+                      </div>
+                      <div className="grid grid-cols-2 gap-4">
+                        {group.options.map((option) => (
+                          <button
+                            key={option.value}
+                            type="button"
+                            onClick={() => setFilterValue(option.value)}
+                            className={`min-h-10 rounded-md px-2 text-sm transition-colors ${
+                              params.filter.includes(option.value)
+                                ? "bg-primary text-white"
+                                : "bg-[#f0f0f0] text-[#333333]"
+                            }`}
+                          >
+                            {option.label}
+                          </button>
+                        ))}
+                      </div>
                     </div>
-                    <div className="grid grid-cols-2 gap-4">
-                      {group.options.map((option) => (
-                        <button
-                          key={option.value}
-                          type="button"
-                          onClick={() => setFilterValue(option.value)}
-                          className={`min-h-10 rounded-md px-2 text-sm transition-colors ${
-                            params.filter.includes(option.value)
-                              ? "bg-primary text-white"
-                              : "bg-[#f0f0f0] text-[#333333]"
-                          }`}
-                        >
-                          {option.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                ))}
+                  ))}
               </div>
               <div className="shrink-0 border-t border-[#f0f0f0] bg-white px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
                 <div className="flex gap-5">

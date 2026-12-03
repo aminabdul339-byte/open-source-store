@@ -1,14 +1,22 @@
-import React from "react";
+import type { FC } from "react";
 import { useTranslations } from "next-intl";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import {
   Pagination,
   PaginationContent,
   PaginationEllipsis,
   PaginationItem,
-  PaginationLink,
-  PaginationNext,
-  PaginationPrevious,
 } from "@/components/ui/pagination";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { cn } from "@/lib/utils";
+
 interface CustomPaginationProps {
   total: number;
   currentPage: number;
@@ -18,15 +26,22 @@ interface CustomPaginationProps {
   onPageChange: (page: number, size: number) => void;
 }
 const DEFAULT_PAGE_SIZE_OPTIONS = [5, 10, 20, 50, 100];
-/**
- * Custom pagination component
- * @param total - Total record count
- * @param currentPage - Current page number
- * @param totalPages - Total pages
- * @param pageSize - Items per page
- * @param onPageChange - Callback when page or page size changes
- */
-export const CustomPagination: React.FC<CustomPaginationProps> = ({
+
+/** First, last and the pages around the current one; at most seven slots. */
+function pageSlots(current: number, total: number) {
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+  if (current <= 4) return [1, 2, 3, 4, 5, "end", total] as const;
+  if (current >= total - 3)
+    return [
+      1,
+      "start",
+      ...Array.from({ length: 5 }, (_, i) => total - 4 + i),
+    ] as const;
+  return [1, "start", current - 1, current, current + 1, "end", total] as const;
+}
+
+/** Record count, page-size select and page buttons shared by member lists. */
+export const CustomPagination: FC<CustomPaginationProps> = ({
   total,
   currentPage,
   totalPages,
@@ -37,172 +52,109 @@ export const CustomPagination: React.FC<CustomPaginationProps> = ({
   const t = useTranslations();
   // Nothing to page through: hide the bar entirely for empty lists.
   if (total <= 0) return null;
-  const countLine = t(
-    "Total {total} records, Page {currentPage} / {totalPages}",
-    { total, currentPage, totalPages },
-  );
+  const stepClass =
+    "size-9 rounded-lg border-gray-200 bg-white text-gray-600 shadow-none disabled:opacity-40 rtl:[&_svg]:rotate-180";
+
   return (
-    <div className="mt-4">
-      {/* Desktop: single row */}
-      <div className="hidden items-center justify-between gap-4 sm:flex">
-        <div className="text-sm whitespace-nowrap text-gray-500">
-          {countLine}
-        </div>
-        <div className="flex items-center gap-4">
-          {pageSizeOptions.length > 0 && (
-            <div className="flex items-center gap-2 whitespace-nowrap">
-              <span className="text-sm text-gray-500">{t("Per page")}</span>
-              <select
-                value={pageSize}
-                onChange={(e) => onPageChange(1, Number(e.target.value))}
-                className="focus:ring-primary cursor-pointer rounded border bg-white px-2 py-1 text-sm focus:ring-2 focus:outline-none"
+    <div className="mt-4 flex flex-wrap items-center justify-center gap-x-6 gap-y-3 sm:justify-between">
+      <p className="text-sm whitespace-nowrap text-gray-500 tabular-nums">
+        {t("Total {total} records, Page {currentPage} / {totalPages}", {
+          total,
+          currentPage,
+          totalPages,
+        })}
+      </p>
+      <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-3">
+        {pageSizeOptions.length > 0 && (
+          <div className="flex items-center gap-2 text-sm whitespace-nowrap text-gray-500">
+            <span>{t("Per page")}</span>
+            <Select
+              value={String(pageSize)}
+              onValueChange={(value) => onPageChange(1, Number(value))}
+            >
+              <SelectTrigger
+                size="sm"
+                aria-label={t("Per page")}
+                className="w-19 rounded-lg border-gray-200 bg-white text-gray-900 tabular-nums"
               >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent position="popper" align="end" className="min-w-19">
                 {pageSizeOptions.map((size) => (
-                  <option key={size} value={size}>
+                  <SelectItem
+                    key={size}
+                    value={String(size)}
+                    className="cursor-pointer tabular-nums"
+                  >
                     {size}
-                  </option>
+                  </SelectItem>
                 ))}
-              </select>
-              <span className="text-sm text-gray-500">{t("items")}</span>
-            </div>
-          )}
-          {totalPages > 1 && (
-            <Pagination>
-              <PaginationContent className="gap-1">
-                <PaginationItem>
-                  <PaginationPrevious
-                    onClick={() =>
-                      currentPage > 1 && onPageChange(currentPage - 1, pageSize)
-                    }
-                    className={
-                      currentPage <= 1
-                        ? "pointer-events-none opacity-50"
-                        : "cursor-pointer"
-                    }
-                  />
-                </PaginationItem>
-
-                {/* Show first 3 pages */}
-                {Array.from(
-                  { length: Math.min(3, totalPages) },
-                  (_, i) => i + 1,
-                ).map((page) => (
-                  <PaginationItem key={page}>
-                    <PaginationLink
-                      onClick={() => onPageChange(page, pageSize)}
-                      isActive={currentPage === page}
-                      className="h-8 min-w-[32px] cursor-pointer px-2 text-sm"
+              </SelectContent>
+            </Select>
+            <span>{t("items")}</span>
+          </div>
+        )}
+        {totalPages > 1 && (
+          <Pagination className="mx-0 w-auto">
+            <PaginationContent>
+              <PaginationItem>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon-sm"
+                  className={stepClass}
+                  aria-label={t("Previous")}
+                  disabled={currentPage <= 1}
+                  onClick={() => onPageChange(currentPage - 1, pageSize)}
+                >
+                  <ChevronLeft />
+                </Button>
+              </PaginationItem>
+              {pageSlots(currentPage, totalPages).map((slot) => (
+                <PaginationItem
+                  key={slot}
+                  // Phones keep only the arrows; the count line shows the page.
+                  className="hidden sm:block"
+                >
+                  {typeof slot === "string" ? (
+                    <PaginationEllipsis className="text-gray-400" />
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      aria-current={slot === currentPage ? "page" : undefined}
+                      onClick={() => {
+                        if (slot !== currentPage) onPageChange(slot, pageSize);
+                      }}
+                      className={cn(
+                        "min-w-9 rounded-lg px-2 tabular-nums",
+                        slot === currentPage
+                          ? "bg-primary hover:bg-primary/90 text-white hover:text-white"
+                          : "text-gray-600",
+                      )}
                     >
-                      {page}
-                    </PaginationLink>
-                  </PaginationItem>
-                ))}
-
-                {/* Ellipsis when more than 3 pages */}
-                {totalPages > 3 && (
-                  <PaginationItem>
-                    <PaginationEllipsis />
-                  </PaginationItem>
-                )}
-
-                <PaginationItem>
-                  <PaginationNext
-                    onClick={() =>
-                      currentPage < totalPages &&
-                      onPageChange(currentPage + 1, pageSize)
-                    }
-                    className={
-                      currentPage >= totalPages
-                        ? "pointer-events-none opacity-50"
-                        : "cursor-pointer"
-                    }
-                  />
+                      {slot}
+                    </Button>
+                  )}
                 </PaginationItem>
-              </PaginationContent>
-            </Pagination>
-          )}
-        </div>
-      </div>
-
-      {/* Mobile: two rows, end-aligned */}
-      <div className="space-y-2 sm:hidden">
-        <div className="text-end text-sm whitespace-nowrap text-gray-500">
-          {countLine}
-        </div>
-        <div className="flex flex-col items-end gap-2">
-          {onPageChange && (
-            <div className="flex items-center gap-2 whitespace-nowrap">
-              <span className="text-sm text-gray-500">{t("Per page")}</span>
-              <select
-                value={pageSize}
-                onChange={(e) => onPageChange(1, Number(e.target.value))}
-                className="focus:ring-primary cursor-pointer rounded border bg-white px-2 py-1 text-sm focus:ring-2 focus:outline-none"
-              >
-                {pageSizeOptions.map((size) => (
-                  <option key={size} value={size}>
-                    {size}
-                  </option>
-                ))}
-              </select>
-              <span className="text-sm text-gray-500">{t("items")}</span>
-            </div>
-          )}
-          {totalPages > 1 && (
-            <Pagination>
-              <PaginationContent className="gap-1">
-                <PaginationItem>
-                  <PaginationPrevious
-                    onClick={() =>
-                      currentPage > 1 && onPageChange(currentPage - 1, pageSize)
-                    }
-                    className={
-                      currentPage <= 1
-                        ? "pointer-events-none opacity-50"
-                        : "cursor-pointer"
-                    }
-                  />
-                </PaginationItem>
-
-                {/* Show first 3 pages */}
-                {Array.from(
-                  { length: Math.min(3, totalPages) },
-                  (_, i) => i + 1,
-                ).map((page) => (
-                  <PaginationItem key={page}>
-                    <PaginationLink
-                      onClick={() => onPageChange(page, pageSize)}
-                      isActive={currentPage === page}
-                      className="h-8 min-w-[32px] cursor-pointer px-2 text-xs"
-                    >
-                      {page}
-                    </PaginationLink>
-                  </PaginationItem>
-                ))}
-
-                {/* Ellipsis when more than 3 pages */}
-                {totalPages > 3 && (
-                  <PaginationItem>
-                    <PaginationEllipsis />
-                  </PaginationItem>
-                )}
-
-                <PaginationItem>
-                  <PaginationNext
-                    onClick={() =>
-                      currentPage < totalPages &&
-                      onPageChange(currentPage + 1, pageSize)
-                    }
-                    className={
-                      currentPage >= totalPages
-                        ? "pointer-events-none opacity-50"
-                        : "cursor-pointer"
-                    }
-                  />
-                </PaginationItem>
-              </PaginationContent>
-            </Pagination>
-          )}
-        </div>
+              ))}
+              <PaginationItem>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon-sm"
+                  className={stepClass}
+                  aria-label={t("Next")}
+                  disabled={currentPage >= totalPages}
+                  onClick={() => onPageChange(currentPage + 1, pageSize)}
+                >
+                  <ChevronRight />
+                </Button>
+              </PaginationItem>
+            </PaginationContent>
+          </Pagination>
+        )}
       </div>
     </div>
   );

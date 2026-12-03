@@ -98,6 +98,14 @@ function SupportPanel({ onNavigate }: { onNavigate?: () => void }) {
 
   return (
     <div className="flex max-h-[calc(100dvh-2rem)] w-16 flex-col overflow-y-auto rounded-3xl bg-white px-1 py-3 shadow-[0_8px_28px_rgba(68,48,25,0.1)]">
+      <img
+        src="/assets/images/home/why/mascot.png"
+        alt=""
+        width={56}
+        height={56}
+        draggable={false}
+        className="mx-auto mb-1 size-14 shrink-0 object-contain"
+      />
       <ChinaTime />
       <LocalizedLink
         href="/cart"

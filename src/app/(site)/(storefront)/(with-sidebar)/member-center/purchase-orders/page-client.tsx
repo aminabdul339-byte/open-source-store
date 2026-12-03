@@ -2,6 +2,7 @@
 
 import { CustomPagination } from "@/components/custom/custom-pagination";
 import { MemberEmptyState } from "@/components/features/account/member-empty-state";
+import { MemberListFooter } from "@/components/features/account/member-list-footer";
 import { CustomSelect } from "@/components/custom/custom-select";
 import {
   Popover,
@@ -17,7 +18,7 @@ import { Section } from "@/components/layout/section";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useProcurementResource } from "@/hooks/use-procurement-resource";
+import { useMemberList } from "@/hooks/use-member-list";
 import { getProcurementPurchaseOrders } from "@/lib/procurement/client";
 import { cn } from "@/lib/utils";
 import { CountBadge } from "@/components/nav-menu-badge";
@@ -67,6 +68,14 @@ function loadOrders(query: OrderQuery) {
   );
 }
 
+function initialQuery(): OrderQuery {
+  return { page: 1, pageSize: 10, status: "", keyword: "" };
+}
+
+function restoredTab(status: string) {
+  return statusTabs.some(([value]) => value === status) ? status : "";
+}
+
 export default function OrdersPage() {
   const t = useTranslations();
   const header = [
@@ -77,16 +86,12 @@ export default function OrdersPage() {
     { label: t("Product amount"), span: 3, center: true as const },
     { label: t("Operate"), span: 2, center: false as const },
   ];
-  const [query, setQuery] = useState<OrderQuery>({
-    page: 1,
-    pageSize: 10,
-    status: "",
-    keyword: "",
-  });
-  const [search, setSearch] = useState("");
-  const [tab, setTab] = useState<string>("");
+  const resource = useMemberList(loadOrders, initialQuery);
+  const { query, setQuery } = resource;
+  const [search, setSearch] = useState(query.keyword);
+  // A restored status without its own tab came from the filter under "ALL".
+  const [tab, setTab] = useState<string>(() => restoredTab(query.status));
   const [filterOpen, setFilterOpen] = useState(false);
-  const resource = useProcurementResource(loadOrders, query);
   const result = resource.data;
   // Keep the last counts visible while a new page or filter is loading.
   const [counts, setCounts] = useState<Record<string, number>>();
@@ -108,97 +113,103 @@ export default function OrdersPage() {
     <Section className="px-0">
       <div className="mb-8 rounded-lg md:bg-white md:p-4">
         <h1 className="sr-only">{t("Purchase Order")}</h1>
-        <form
-          className="block bg-white p-2 md:hidden"
-          onSubmit={(event) => {
-            event.preventDefault();
-            setQuery({ ...query, keyword: search.trim(), page: 1 });
-          }}
-        >
-          <div className="flex items-center gap-2">
-            <div className="focus-within:border-primary flex h-10 min-w-0 flex-1 items-center gap-2 rounded-full border border-gray-200 bg-white px-3 py-2">
-              <Search className="size-4 shrink-0 text-gray-400" />
-              <input
-                type="search"
-                aria-label={t("Order Number")}
-                placeholder={t("Order Number")}
-                value={search}
-                maxLength={120}
-                onChange={(event) => setSearch(event.target.value)}
-                className={cn(
-                  "min-w-0 flex-1 border-none bg-transparent text-sm text-gray-900 placeholder:text-gray-400",
-                  searchInputClass,
-                )}
-              />
-            </div>
-            {!tab && (
-              <Popover open={filterOpen} onOpenChange={setFilterOpen}>
-                <PopoverTrigger asChild>
-                  <button
-                    type="button"
-                    className="text-primary shrink-0 px-1 py-2 text-sm font-medium"
+        {/* Mobile: search and tabs stay under the header while scrolling. */}
+        <div className="mb-3 bg-white max-md:sticky max-md:top-[calc(var(--header-height,0px)+var(--announcement-bar-height,0px))] max-md:z-40 md:bg-transparent">
+          <form
+            className="block bg-white p-2 md:hidden"
+            onSubmit={(event) => {
+              event.preventDefault();
+              setQuery({ ...query, keyword: search.trim(), page: 1 });
+            }}
+          >
+            <div className="flex items-center gap-2">
+              <div className="focus-within:border-primary flex h-10 min-w-0 flex-1 items-center gap-2 rounded-full border border-gray-200 bg-white px-3 py-2">
+                <Search className="size-4 shrink-0 text-gray-400" />
+                <input
+                  type="search"
+                  aria-label={t("Order Number")}
+                  placeholder={t("Order Number")}
+                  value={search}
+                  maxLength={120}
+                  onChange={(event) => setSearch(event.target.value)}
+                  className={cn(
+                    "min-w-0 flex-1 border-none bg-transparent text-sm text-gray-900 placeholder:text-gray-400",
+                    searchInputClass,
+                  )}
+                />
+              </div>
+              {!tab && (
+                <Popover open={filterOpen} onOpenChange={setFilterOpen}>
+                  <PopoverTrigger asChild>
+                    <button
+                      type="button"
+                      className="text-primary shrink-0 px-1 py-2 text-sm font-medium"
+                    >
+                      {t("Filter")}
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent
+                    className="w-[min(92vw,320px)] p-0"
+                    align="end"
                   >
-                    {t("Filter")}
-                  </button>
-                </PopoverTrigger>
-                <PopoverContent className="w-[min(92vw,320px)] p-0" align="end">
-                  <div className="max-h-64 overflow-y-auto">
-                    {[{ value: "", label: t("All") }, ...filters].map(
-                      ({ value, label }) => (
-                        <button
-                          type="button"
-                          key={value}
-                          className={cn(
-                            "w-full px-4 py-3 text-start text-sm",
-                            query.status === value
-                              ? "bg-primary/10 text-primary font-medium"
-                              : "text-gray-700 hover:bg-gray-50",
-                          )}
-                          onClick={() => {
-                            setQuery({ ...query, status: value, page: 1 });
-                            setFilterOpen(false);
-                          }}
-                        >
-                          {label}
-                        </button>
-                      ),
-                    )}
-                  </div>
-                </PopoverContent>
-              </Popover>
-            )}
-          </div>
-        </form>
+                    <div className="max-h-64 overflow-y-auto">
+                      {[{ value: "", label: t("All") }, ...filters].map(
+                        ({ value, label }) => (
+                          <button
+                            type="button"
+                            key={value}
+                            className={cn(
+                              "w-full px-4 py-3 text-start text-sm",
+                              query.status === value
+                                ? "bg-primary/10 text-primary font-medium"
+                                : "text-gray-700 hover:bg-gray-50",
+                            )}
+                            onClick={() => {
+                              setQuery({ ...query, status: value, page: 1 });
+                              setFilterOpen(false);
+                            }}
+                          >
+                            {label}
+                          </button>
+                        ),
+                      )}
+                    </div>
+                  </PopoverContent>
+                </Popover>
+              )}
+            </div>
+          </form>
 
-        <div className="hide-scrollbar mb-3 flex w-full gap-2 overflow-x-auto overscroll-x-contain border-gray-200 bg-white px-4 pe-3 pt-2 md:gap-4 md:border-b md:bg-transparent md:px-0 md:pe-3">
-          {tabs.map(({ value, label, count }) => (
-            <button
-              type="button"
-              key={value}
-              aria-pressed={value === tab}
-              onClick={() => {
-                setTab(value);
-                setQuery({ ...query, status: value, page: 1 });
-              }}
-              className={cn(
-                "relative shrink-0 cursor-pointer px-3 py-2 text-sm font-medium whitespace-nowrap transition-colors md:px-4",
-                tab === value
-                  ? "text-primary border-primary border-b-2"
-                  : "text-gray-500 hover:text-gray-700",
-              )}
-            >
-              {label}
-              {value === "awaiting_payment" ? (
-                <CountBadge count={count ?? 0} />
-              ) : (
-                !!count && (
-                  <span className="bg-primary ms-1.5 rounded-full px-1.5 text-xs text-white">
-                    {count}
-                  </span>
-                )
-              )}
-            </button>
-          ))}
+          <div className="hide-scrollbar flex w-full gap-2 overflow-x-auto overscroll-x-contain border-gray-200 bg-white px-4 pe-3 pt-2 md:gap-4 md:border-b md:bg-transparent md:px-0 md:pe-3">
+            {tabs.map(({ value, label, count }) => (
+              <button
+                type="button"
+                key={value}
+                aria-pressed={value === tab}
+                onClick={() => {
+                  setTab(value);
+                  setQuery({ ...query, status: value, page: 1 });
+                }}
+                className={cn(
+                  "relative shrink-0 cursor-pointer px-3 py-2 text-sm font-medium whitespace-nowrap transition-colors md:px-4",
+                  tab === value
+                    ? "text-primary border-primary border-b-2"
+                    : "text-gray-500 hover:text-gray-700",
+                )}
+              >
+                {label}
+                {value === "awaiting_payment" ? (
+                  <CountBadge count={count ?? 0} />
+                ) : (
+                  !!count && (
+                    <span className="bg-primary ms-1.5 rounded-full px-1.5 text-xs text-white">
+                      {count}
+                    </span>
+                  )
+                )}
+              </button>
+            ))}
+          </div>
         </div>
 
         <form
@@ -268,14 +279,15 @@ export default function OrdersPage() {
               ))}
             </div>
             <div className="mx-4 space-y-3 md:mx-0 md:space-y-4">
-              {result.items.map((order) => (
+              {resource.items.map((order) => (
                 <PurchaseOrderCard key={order.id} order={order} />
               ))}
             </div>
-            <div className="px-4 md:px-0">
+            <MemberListFooter {...resource} />
+            <div className="hidden md:block">
               <CustomPagination
                 total={result.total}
-                currentPage={result.page}
+                currentPage={query.page}
                 pageSize={result.pageSize}
                 totalPages={Math.max(
                   1,

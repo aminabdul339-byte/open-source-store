@@ -213,10 +213,12 @@ export function getProcurementSettlementCurrency() {
   });
 }
 
-export function getProcurementParcels(query: ProcurementListQuery) {
-  return readData<ProcurementPage<ProcurementParcel>>(
-    `packages?${listQuery(query)}`,
+/** Everything in the warehouse at once: customers select across the whole list. */
+export async function getWarehouseParcels() {
+  const { items } = await readData<ProcurementPage<ProcurementParcel>>(
+    "packages?status=received&all=1",
   );
+  return items;
 }
 
 export function getProcurementParcel(id: string) {
@@ -420,7 +422,11 @@ export function confirmProcurementEmailChange(token: string) {
 
 export async function getProcurementNav() {
   const { data } = await request<{
-    data: { claims: number; unpaidShipments: number };
+    data: {
+      claims: number;
+      unpaidShipments: number;
+      warehouseParcels: number;
+    };
   }>("nav");
   return data;
 }
@@ -890,6 +896,9 @@ export async function searchProductsByImage(input: {
   channel: ProcurementProductChannel;
   uploadId?: string;
   imageUrl?: string;
+  sort?: "PRICE_ASC" | "PRICE_DESC";
+  priceStart?: number;
+  priceEnd?: number;
   page: number;
   page_size: number;
   language: string;
@@ -900,6 +909,9 @@ export async function searchProductsByImage(input: {
       channel: input.channel,
       uploadId: input.uploadId,
       image_url: input.imageUrl,
+      sort: input.sort,
+      price_start: input.priceStart,
+      price_end: input.priceEnd,
       page: input.page,
       page_size: input.page_size,
       language: input.language,

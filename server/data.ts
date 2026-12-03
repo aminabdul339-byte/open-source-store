@@ -1,5 +1,5 @@
 import { savedPackageGoods } from "../src/domain/package-goods";
-import { and, count, desc, eq, inArray, or } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNull, or } from "drizzle-orm";
 import { isKnownDial } from "../src/domain/calling-codes";
 import { countryName, dialFor, isCountryCode, splitInternationalPhone, splitPersonName } from "../src/domain/countries";
 import { type RouteQuote } from "../src/domain/shipping";
@@ -8,7 +8,6 @@ import {
   getPackageDisplayStatus,
   packageEligibility,
   customerShipmentDisplay,
-  customerShipmentMatches,
   type CargoAttribute,
   type CustomerShipmentStatus,
   type PackageState,
@@ -52,6 +51,7 @@ import {
   walletTransactions,
   wallets,
 } from "./db/schema";
+import { customerShipmentPage } from "./shipment-customer-query";
 import { movePhotosToPackage, photoUrl } from "./photos";
 import { AppError, logEvent } from "./errors";
 import { allocateNumber } from "./numbering";
@@ -76,7 +76,7 @@ function asCargo(value: string): CargoAttribute {
   return (CARGO_ATTRIBUTES as readonly string[]).includes(value) ? (value as CargoAttribute) : "GENERAL";
 }
 
-function packageState(row: typeof packages.$inferSelect): PackageState {
+function packageState(row: Pick<typeof packages.$inferSelect, "packageStatus" | "conditionStatus" | "exceptionStatus" | "vasStatus" | "lockStatus" | "disposition">): PackageState {
   return {
     packageStatus: row.packageStatus as PackageState["packageStatus"],
     conditionStatus: row.conditionStatus === "EXCEPTION" ? "EXCEPTION" : "NORMAL",
@@ -122,7 +122,7 @@ async function saveIdempotent(db: Database, userId: string, operation: string, k
 }
 
 /** Packages with their attributes, photos, exceptions and services. `null` loads every customer's packages (admin). `ids` limits the rows before related data is loaded. */
-export async function loadPackageGraph(db: Database, userId: string | null, onlyIds?: string[]) {
+export async function loadPackageGraph(db: Database, userId: string | null, onlyIds?: string[], packageStatus?: PackageState["packageStatus"]) {
   if (onlyIds && onlyIds.length === 0) return [];
   const where = userId
     ? onlyIds
@@ -131,14 +131,20 @@ export async function loadPackageGraph(db: Database, userId: string | null, only
     : onlyIds
       ? inArray(packages.id, onlyIds)
       : undefined;
-  const rows = await db.select().from(packages).where(where);
+  const rows = await db.select().from(packages).where(packageStatus ? and(where, eq(packages.packageStatus, packageStatus)) : where);
   const ids = rows.map((row) => row.id);
   if (ids.length === 0) return [];
+  // D1 allows 100 bound parameters per query.
+  const byIdChunks = async <T>(load: (chunk: string[]) => Promise<T[]>) => {
+    const parts: T[][] = [];
+    for (let start = 0; start < ids.length; start += 90) parts.push(await load(ids.slice(start, start + 90)));
+    return parts.flat();
+  };
   const [attrs, photos, exceptions, vas] = await Promise.all([
-    db.select().from(packageAttributes).where(inArray(packageAttributes.packageId, ids)),
-    db.select().from(packagePhotos).where(inArray(packagePhotos.packageId, ids)),
-    db.select().from(packageExceptions).where(inArray(packageExceptions.packageId, ids)),
-    db.select().from(vasRequests).where(inArray(vasRequests.packageId, ids)),
+    byIdChunks((chunk) => db.select().from(packageAttributes).where(inArray(packageAttributes.packageId, chunk))),
+    byIdChunks((chunk) => db.select().from(packagePhotos).where(inArray(packagePhotos.packageId, chunk))),
+    byIdChunks((chunk) => db.select().from(packageExceptions).where(inArray(packageExceptions.packageId, chunk))),
+    byIdChunks((chunk) => db.select().from(vasRequests).where(inArray(vasRequests.packageId, chunk))),
   ]);
   const now = Date.now();
   return rows
@@ -452,14 +458,18 @@ function customerPackage<T extends { updatedAt: number; hiobuyStatus: string | n
   return dto;
 }
 
-export async function listPackages(db: Database, userId: string, filter: string, query: string, page: number, pageSize: number) {
-  const all = await loadPackageGraph(db, userId);
+export async function listPackages(db: Database, userId: string, filter: string, query: string, page: number, pageSize: number, returnAll = false) {
+  if (returnAll && filter !== "received") throw new AppError("VALIDATION_ERROR", "all=1 requires status=received.", 400);
+  // Shipped history keeps growing, so let the database narrow the warehouse list.
+  const all = await loadPackageGraph(db, userId, undefined, filter === "received" ? "RECEIVED" : undefined);
   const q = query.trim().toLowerCase();
   const filtered = all.filter((item) => {
     const statusOk = filter === "all" || filter === "" || (filter === "exception" ? item.conditionStatus === "EXCEPTION" : item.displayStatus.key === filter);
     const text = `${item.publicId} ${item.domesticTrackingNumber} ${item.productName ?? ""}`.toLowerCase();
     return statusOk && (!q || text.includes(q));
   });
+  // pageSize stays at least 1 so clients can always divide by it.
+  if (returnAll) return { items: filtered.map((item) => customerPackage(item)), page: 1, pageSize: Math.max(1, filtered.length), total: filtered.length };
   const start = (page - 1) * pageSize;
   return { items: filtered.slice(start, start + pageSize).map((item) => customerPackage(item)), page, pageSize, total: filtered.length };
 }
@@ -989,20 +999,19 @@ export async function createShipment(
 }
 
 export async function listShipments(db: Database, userId: string, filter: string, query: string, page: number, pageSize: number) {
-  const all = await loadShipments(db, userId);
-  const q = query.trim().toLowerCase();
-  const filtered = all.filter((item) => {
-    const statusOk = customerShipmentMatches(item.displayStatus.key, filter || "all");
-    const text = `${item.publicId} ${item.trackingNumber ?? ""}`.toLowerCase();
-    return statusOk && (!q || text.includes(q));
+  const { ids, total } = await customerShipmentPage(db, userId, filter, query, page, pageSize);
+  const byId = new Map<string, Awaited<ReturnType<typeof loadShipments>>[number]>();
+  // loadShipments binds each id more than once per query; D1 allows 100 bound parameters.
+  for (let start = 0; start < ids.length; start += 20) {
+    for (const item of await loadShipments(db, userId, ids.slice(start, start + 20))) byId.set(item.id, item);
+  }
+  const items = ids.flatMap((id) => {
+    const item = byId.get(id);
+    if (!item) return [];
+    const { updatedAt: _updated, ...dto } = item;
+    return [dto];
   });
-  const start = (page - 1) * pageSize;
-  return {
-    items: filtered.slice(start, start + pageSize).map(({ updatedAt: _updated, ...item }) => item),
-    page,
-    pageSize,
-    total: filtered.length,
-  };
+  return { items, page, pageSize, total };
 }
 
 export async function getShipment(db: Database, userId: string, id: string, envToken?: string) {
@@ -1219,21 +1228,55 @@ export async function listTransactions(db: Database, userId: string, type: strin
 }
 
 export async function getDashboard(db: Database, user: UserRef) {
-  const [packageItems, shipmentItems, claimItems, wallet, txs, notes] = await Promise.all([
-    loadPackageGraph(db, user.id),
-    loadShipments(db, user.id),
+  const ownPackages = eq(packages.userId, user.id);
+  const newestPackage = [desc(packages.updatedAt), desc(packages.id)] as const;
+  const [packageGroups, shipmentGroups, exceptionRows, vasRows, recentIds, shipmentPage, claimItems, wallet, txs, unread] = await Promise.all([
+    // One row per combination of stored states, so packageEligibility stays the only rule.
+    db
+      .select({
+        packageStatus: packages.packageStatus,
+        conditionStatus: packages.conditionStatus,
+        exceptionStatus: packages.exceptionStatus,
+        vasStatus: packages.vasStatus,
+        lockStatus: packages.lockStatus,
+        disposition: packages.disposition,
+        n: count(),
+      })
+      .from(packages)
+      .where(ownPackages)
+      .groupBy(packages.packageStatus, packages.conditionStatus, packages.exceptionStatus, packages.vasStatus, packages.lockStatus, packages.disposition),
+    db.select({ status: shipments.status, n: count() }).from(shipments).where(eq(shipments.userId, user.id)).groupBy(shipments.status),
+    db
+      .select({ id: packages.id, publicId: packages.publicId, type: packageExceptions.type })
+      .from(packages)
+      .leftJoin(packageExceptions, and(eq(packageExceptions.packageId, packages.id), eq(packageExceptions.status, "OPEN")))
+      .where(and(ownPackages, eq(packages.conditionStatus, "EXCEPTION")))
+      .orderBy(...newestPackage),
+    db
+      .select({ id: packages.id, publicId: packages.publicId })
+      .from(packages)
+      .where(and(ownPackages, inArray(packages.id, db.select({ id: vasRequests.packageId }).from(vasRequests).where(eq(vasRequests.status, "COMPLETED")))))
+      .orderBy(...newestPackage)
+      .limit(1),
+    db.select({ id: packages.id }).from(packages).where(ownPackages).orderBy(...newestPackage).limit(4),
+    listShipments(db, user.id, "all", "", 1, 4),
     listClaims(db, user.id),
     getWallet(db, user.id),
     listTransactions(db, user.id, "all", 1, 5),
-    db.select().from(notifications).where(eq(notifications.userId, user.id)).orderBy(desc(notifications.createdAt)),
+    db.select({ n: count() }).from(notifications).where(and(eq(notifications.userId, user.id), isNull(notifications.readAt))),
   ]);
+  const recentGraph = await loadPackageGraph(db, user.id, recentIds.map((row) => row.id));
+  const recentPackages = recentIds.flatMap(({ id }) => recentGraph.filter((item) => item.id === id));
+  // A package with several open exceptions is still listed once.
+  const exceptionItems = exceptionRows.filter((row, index) => exceptionRows.findIndex((other) => other.id === row.id) === index);
+  const groupTotal = <T extends { n: number }>(groups: T[], match: (group: T) => boolean) => groups.reduce((sum, group) => sum + (match(group) ? group.n : 0), 0);
   const counts = {
     toClaim: claimItems.length,
-    actionRequired: packageItems.filter((item) => item.conditionStatus === "EXCEPTION").length,
-    ready: packageItems.filter((item) => item.eligible).length,
-    toPay: shipmentItems.filter((item) => item.status === "TO_PAY").length,
-    inTransit: shipmentItems.filter((item) => item.status === "IN_TRANSIT" || item.status === "SHIPPED").length,
-    totalPackages: packageItems.length,
+    actionRequired: exceptionItems.length,
+    ready: groupTotal(packageGroups, (group) => packageEligibility(packageState(group)).eligible),
+    toPay: groupTotal(shipmentGroups, (group) => group.status === "TO_PAY"),
+    inTransit: groupTotal(shipmentGroups, (group) => group.status === "IN_TRANSIT" || group.status === "SHIPPED"),
+    totalPackages: groupTotal(packageGroups, () => true),
   };
   const attention = [
     ...claimItems.map((claim) => ({
@@ -1242,23 +1285,18 @@ export async function getDashboard(db: Database, user: UserRef) {
       body: `${claim.domesticTrackingNumber} arrived without a package on file.`,
       href: "/app/claim-packages",
     })),
-    ...packageItems
-      .filter((item) => item.conditionStatus === "EXCEPTION")
-      .map((item) => ({
-        tone: "danger" as const,
-        title: "Package exception requiring confirmation",
-        body: `${item.publicId} · ${item.exception?.type ?? "Action required"}`,
-        href: `/app/packages/${item.id}`,
-      })),
-    ...packageItems
-      .filter((item) => item.vasRequests.some((vas) => vas.status === "COMPLETED"))
-      .slice(0, 1)
-      .map((item) => ({
-        tone: "info" as const,
-        title: "VAS completed",
-        body: `${item.publicId} photos are ready to view.`,
-        href: `/app/packages/${item.id}`,
-      })),
+    ...exceptionItems.map((item) => ({
+      tone: "danger" as const,
+      title: "Package exception requiring confirmation",
+      body: `${item.publicId} · ${item.type ?? "Action required"}`,
+      href: `/app/packages/${item.id}`,
+    })),
+    ...vasRows.map((item) => ({
+      tone: "info" as const,
+      title: "VAS completed",
+      body: `${item.publicId} photos are ready to view.`,
+      href: `/app/packages/${item.id}`,
+    })),
     ...(counts.toPay
       ? [
           {
@@ -1278,10 +1316,10 @@ export async function getDashboard(db: Database, user: UserRef) {
     wallet,
     counts,
     attention,
-    recentPackages: packageItems.slice(0, 4).map(({ updatedAt: _u, photos: _p, ...item }) => item),
-    recentShipments: shipmentItems.slice(0, 4).map(({ updatedAt: _u, ...item }) => item),
+    recentPackages: recentPackages.map(({ updatedAt: _u, photos: _p, ...item }) => item),
+    recentShipments: shipmentPage.items,
     recentTransactions: txs.items,
-    unreadNotifications: notes.filter((item) => item.readAt == null).length,
+    unreadNotifications: unread[0].n,
   };
 }
 
@@ -1353,9 +1391,9 @@ export async function devMailbox(db: Database, email: string) {
 }
 
 export async function navCounts(db: Database, userId: string) {
-  const [claimItems, shipmentItems, warehouse] = await Promise.all([
+  const [claimItems, unpaid, warehouse] = await Promise.all([
     listClaims(db, userId),
-    loadShipments(db, userId),
+    db.select({ total: count() }).from(shipments).where(and(eq(shipments.userId, userId), eq(shipments.status, "TO_PAY"))),
     // Received parcels (the Warehouse list's `status=received`), counted in the database.
     db
       .select({ total: count() })
@@ -1364,7 +1402,7 @@ export async function navCounts(db: Database, userId: string) {
   ]);
   return {
     claims: claimItems.length,
-    unpaidShipments: shipmentItems.filter((item) => item.status === "TO_PAY").length,
+    unpaidShipments: unpaid[0]?.total ?? 0,
     warehouseParcels: warehouse[0]?.total ?? 0,
   };
 }

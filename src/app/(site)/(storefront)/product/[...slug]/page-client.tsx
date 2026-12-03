@@ -1014,7 +1014,7 @@ function ProductContent({ product }: { product?: ProcurementProduct }) {
           </button>
         </div>
 
-        <div className="mt-3 lg:mt-5">
+        <div className="mt-3 mb-4 lg:mt-5">
           <div className="text-primary text-[20px] font-bold lg:text-[32px]">
             {purchaseDisplayPrice != null &&
               purchaseCurrency?.code !== "CNY" && (

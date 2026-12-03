@@ -68,7 +68,7 @@ add("GET", "/api/dashboard", "getDashboard", "工作台", "客户工作台汇总
 add("GET", "/api/warehouse", "getWarehouse", "工作台", "客户专属收货地址", "Warehouse", { description: "available=false 时不展示或推导仓库地址。" });
 add("GET", "/api/notifications", "listNotifications", "通知", "最近 20 条通知", array(ref("Notification")));
 add("POST", "/api/notifications/read", "readNotifications", "通知", "全部标记已读", "Ok");
-add("GET", "/api/packages", "listPackages", "包裹", "搜索与筛选包裹", "PackagePage", { query: paged });
+add("GET", "/api/packages", "listPackages", "包裹", "搜索与筛选包裹", "PackagePage", { query: { ...paged, all: { type: "string", enum: ["1"], description: "可选。传 1 且 status=received 时一次返回全部已入库包裹，忽略 page 与 pageSize；其他 status 返回 400。" } } });
 add("GET", "/api/packages/:id", "getPackage", "包裹", "包裹详情、照片及时间线", "Package");
 add("DELETE", "/api/packages/:id", "deletePendingPackage", "包裹", "删除未收货预报", "DeletedPackage", { description: "仅符合现有删除规则的待收货包裹可删除；可能涉及远端预报取消。" });
 add("POST", "/api/packages/prealert", "createPrealerts", "包裹", "批量预报包裹", "PrealertResult", { description: "最多 30 个。按快递单号去重，重复项返回 skipped。预报成功不等于已到货。" });

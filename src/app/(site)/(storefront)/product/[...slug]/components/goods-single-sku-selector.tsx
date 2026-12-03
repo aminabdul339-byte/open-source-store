@@ -217,7 +217,7 @@ export function GoodsSingleSkuSelectorClient({
         );
         return (
           <div key={String(prop.id)}>
-            <div className="mb-2 text-[16px] font-bold">
+            <div className="mb-3 text-[16px] font-medium">
               {displayProp.name}:
               <span className="text-primary">
                 {selectedValue(prop, propIndex)}

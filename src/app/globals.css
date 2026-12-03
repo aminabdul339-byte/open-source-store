@@ -69,7 +69,6 @@ html[dir="rtl"]
 }
 
 @theme inline {
-  --color-hero-highlight: #ffd685;
   --color-announcement: #ffe3e3;
   --color-primary-300: #93c5fd;
   --text-tiny: 0.625rem;
@@ -204,7 +203,11 @@ html[dir="rtl"]
 }
 
 .home-search-hero {
-  background: linear-gradient(90deg, #f00b00 0%, #cc0b02 64.14%, #cb0b02 100%);
+  background: linear-gradient(160deg, #fff8ee 0%, #ffebd2 100%);
+
+  @variant lg {
+    background: linear-gradient(105deg, #fff8ef 0%, #fff0df 55%, #ffe4c8 100%);
+  }
 }
 
 /* Static blog article typography. */
