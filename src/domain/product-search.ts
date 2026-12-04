@@ -7,13 +7,14 @@ const poizonUnsupportedFilters = [
   "ship_within_hours", "experience_score_level", "product_attrs", "filter",
   "category_ids", "category_id", "category_id_list", "product_collection_id", "sale_filters", "keyword_translate",
 ] as const;
-/** HioBuy /v1/products/search, OpenAPI 1.0.16. */
+/** HioBuy /v1/products/search, OpenAPI 1.0.17. */
 export const productSearchInput = z.object({
   channel: purchaseChannel,
   keyword: z.string().trim().min(1).max(120),
   page: z.number().int().min(1).max(400).default(1),
   page_size: z.number().int().min(1).max(50).default(20),
   language: z.string().max(20).default("en"),
+  start_id: z.string().trim().min(1).max(200).optional().describe("得物游标分页：第 2 页起传上一页返回的 nextCursor，传入后上游忽略 page；仅得物支持。"),
   user_id: z.string().trim().min(1).max(200).optional().describe("微店搜索用户 ID；省略时使用上游授权账号 openid。"),
   sort: z.enum(sortTokens).optional().describe("价格或销量升降序；省略表示综合排序。与 sort_field + sort_order 二选一。"),
   sort_field: z.enum(["price", "sales", "credit", ...sortTokens, "bid", "sale", "monthSold", "rePurchaseRate"]).optional()
@@ -38,11 +39,14 @@ export const productSearchInput = z.object({
 }).strict().refine(value => value.price_start === undefined || value.price_end === undefined || value.price_start <= value.price_end,
   { message: "Minimum search price must not exceed maximum price.", path: ["price_end"] })
   .superRefine((value, ctx) => {
-    if (value.channel !== "poizon") return;
+    if (value.channel !== "poizon") {
+      if (value.start_id !== undefined) ctx.addIssue({ code: "custom", path: ["start_id"], message: "Only Dewu (POIZON) search supports cursor pagination." });
+      return;
+    }
     for (const field of poizonUnsupportedFilters) {
       if (value[field] !== undefined) ctx.addIssue({ code: "custom", path: [field], message: "Dewu (POIZON) search does not support this filter." });
     }
-    if ((value.page - 1) * value.page_size >= POIZON_SEARCH_LIMIT) {
+    if (value.start_id === undefined && (value.page - 1) * value.page_size >= POIZON_SEARCH_LIMIT) {
       ctx.addIssue({ code: "custom", path: ["page"], message: "Dewu (POIZON) page search is limited to the first 1,000 results." });
     }
   });

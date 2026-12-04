@@ -371,6 +371,7 @@ export function MarketplaceProductSearch() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(false);
   const loadMoreRequest = useRef<Promise<ProductSearchPage> | null>(null);
+  const nextCursor = useRef<string | null>(null);
   const [blockedWordsKeyword, setBlockedWordsKeyword] = useState("");
   const {
     handleFileChange,
@@ -438,7 +439,7 @@ export function MarketplaceProductSearch() {
     ],
   );
   const fetchList = useCallback(
-    async (page: number): Promise<ProductSearchPage> => {
+    async (page: number, cursor?: string | null): Promise<ProductSearchPage> => {
       const req = buildRequestParams(page);
       const canFilter = req.platform !== "weidian" && req.platform !== "poizon";
       const sort = !canFilter
@@ -479,6 +480,7 @@ export function MarketplaceProductSearch() {
         product_attrs: attrs.length ? attrs.join(",") : undefined,
         page,
         page_size: req.page_size,
+        start_id: req.platform === "poizon" && cursor ? cursor : undefined,
         language,
       });
     },
@@ -511,11 +513,13 @@ export function MarketplaceProductSearch() {
   }
   useEffect(() => {
     let cancelled = false;
+    nextCursor.current = null;
     fetchList(1)
-      .then(({ items: list, hasMore }) => {
+      .then(({ items: list, hasMore, nextCursor: cursor }) => {
         if (cancelled) return;
         setItems(list);
         setHasMore(hasMore);
+        nextCursor.current = cursor ?? null;
         setParams((prev) => (prev.page === 1 ? prev : { ...prev, page: 1 }));
         sendEvent(list);
       })
@@ -615,13 +619,14 @@ export function MarketplaceProductSearch() {
     if (loading || !hasMore || loadMoreRequest.current) return;
     const nextPage = params.page + 1;
     setLoadingMore(true);
-    const pending = fetchList(nextPage);
+    const pending = fetchList(nextPage, nextCursor.current);
     loadMoreRequest.current = pending;
     pending
-      .then(({ items: list, hasMore }) => {
+      .then(({ items: list, hasMore, nextCursor: cursor }) => {
         if (loadMoreRequest.current !== pending) return;
         setItems((prev) => [...prev, ...list]);
         setHasMore(hasMore);
+        nextCursor.current = cursor ?? null;
         setParams((prev) => ({ ...prev, page: nextPage }));
         sendEvent(list);
       })

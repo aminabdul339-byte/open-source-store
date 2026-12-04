@@ -1,5 +1,4 @@
 import type { CartCheckoutRemark } from "@/domain/shopping";
-import { POIZON_SEARCH_LIMIT } from "@/domain/purchase-platform";
 import { localizedText } from "./localized-text";
 import type {
   ProcurementCheckout,
@@ -869,8 +868,11 @@ export async function searchProducts(
     { ...input },
   );
   const result = toProductSearchPage(data, input.language);
-  if (input.channel === "poizon" && data.page * data.pageSize >= POIZON_SEARCH_LIMIT)
-    result.hasMore = false;
+  if (input.channel === "poizon") {
+    // POIZON pages after the first follow the upstream cursor, not page numbers.
+    result.nextCursor = data.nextCursor ?? null;
+    result.hasMore = data.items.length > 0 && !!result.nextCursor;
+  }
   return result;
 }
 

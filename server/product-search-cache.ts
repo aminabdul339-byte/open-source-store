@@ -32,7 +32,7 @@ function canonical(value: unknown): unknown {
   return value;
 }
 async function cacheKey(token: string, generation: string, input: unknown, markup: readonly number[] | null) {
-  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(canonical({ version: 3, token: token.trim(), generation, input, markup }))));
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(canonical({ version: 4, token: token.trim(), generation, input, markup }))));
   return Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, "0")).join("");
 }
 
@@ -45,7 +45,7 @@ export async function cachedProductSearch(db: Database, token: string, raw: unkn
   if (price_start !== undefined || price_end !== undefined) {
     if (!policy) throw new AppError("PRICING_REQUIRED", "Product prices are not configured.", 409);
     const cost = sellingRangeToCost({ start: price_start, end: price_end }, policy);
-    if (!cost) return { items: [], page: input.page, pageSize: input.page_size, total: 0 };
+    if (!cost) return { items: [], page: input.page, pageSize: input.page_size, total: 0, nextCursor: null };
     request = { ...rest, price_start: cost.start, price_end: cost.end };
   }
   if (!settings?.ttlSeconds) return queryProducts(token, "search", request, policy);

@@ -38,11 +38,16 @@ export async function queryProducts(token:string,operation:"search"|"detail"|"pa
   const page = Number.isSafeInteger(data.page) && Number(data.page) > 0 ? data.page : input.page;
   const pageSize = Number.isSafeInteger(data.page_size) && Number(data.page_size) > 0 ? data.page_size : input.page_size;
   const total = typeof data.total === "number" ? data.total : null;
-  if (operation === "search" && input.channel === "poizon") {
+  if (operation !== "search") return { items, page, pageSize, total };
+  // POIZON keyset cursor (send back as start_id); null when there is no next page or the channel has none.
+  const cursor = data.next_cursor;
+  const nextCursor = typeof cursor === "string" && cursor.trim() ? cursor.trim() : typeof cursor === "number" && Number.isFinite(cursor) ? String(cursor) : null;
+  // Page-based POIZON search stops at 1,000 items upstream; cursor requests (start_id) do not.
+  if (input.channel === "poizon" && input.start_id === undefined) {
     const remaining = POIZON_SEARCH_LIMIT - (Number(page) - 1) * Number(pageSize);
-    return { items: items.slice(0, Math.max(0, remaining)), page, pageSize, total: total === null ? null : Math.min(total, POIZON_SEARCH_LIMIT) };
+    return { items: items.slice(0, Math.max(0, remaining)), page, pageSize, total: total === null ? null : Math.min(total, POIZON_SEARCH_LIMIT), nextCursor };
   }
-  return {items,page,pageSize,total};
+  return { items, page, pageSize, total, nextCursor };
 }
 
 /** Customer-safe product plus private pricing metadata, persisted only inside cart storage. */

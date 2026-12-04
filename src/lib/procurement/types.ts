@@ -575,6 +575,8 @@ export interface ProcurementProductSearchRequest {
   product_attrs?: string;
   page: number;
   page_size: number;
+  /** POIZON only: the previous page's nextCursor. */
+  start_id?: string;
   language: string;
 }
 
@@ -590,6 +592,8 @@ export interface ProcurementProductSearchResult {
   page: number;
   pageSize: number;
   total: number | null;
+  /** POIZON keyword search only; null when there is no next page. */
+  nextCursor?: string | null;
 }
 
 export interface ProductSearchItem {
@@ -606,6 +610,8 @@ export interface ProductSearchPage {
   items: ProductSearchItem[];
   total: number;
   hasMore: boolean;
+  /** Pass as start_id for the next POIZON page. */
+  nextCursor?: string | null;
 }
 
 export interface ProcurementSignInResponse extends ProcurementAuthResponse {

@@ -68,6 +68,22 @@ it("supports Poizon keyword search with page paging and rejects unsupported filt
   expect(JSON.parse(String(fetcher.mock.calls[0][1].body))).toEqual({ ...input, response_format: "standard" });
 });
 
+it("follows the Poizon cursor past 1,000 items and returns the next cursor", async () => {
+  expect(productSearchInput.safeParse({ channel: "1688", keyword: "shirt", start_id: "1" }).success).toBe(false);
+  const input = productSearchInput.parse({ channel: "poizon", keyword: "Sneakers", page: 60, page_size: 30, start_id: "126871129" });
+  const fetcher = vi.fn(async (_url: string, _init: RequestInit) => Response.json({
+    items: Array.from({ length: 30 }, (_, id) => ({ id: `spu-${id}`, title: "Shoes" })),
+    page: 60, page_size: 30, total: 334313, has_next: true, next_cursor: "126871362",
+  }));
+  vi.stubGlobal("fetch", fetcher);
+  const result = await queryProducts("test-only-token", "search", input);
+  expect(result).toMatchObject({ page: 60, pageSize: 30, total: 334313, nextCursor: "126871362" });
+  expect("items" in result && result.items).toHaveLength(30);
+  expect(JSON.parse(String(fetcher.mock.calls[0][1].body))).toMatchObject({ start_id: "126871129" });
+  fetcher.mockImplementationOnce(async () => Response.json({ items: [{ id: "last", title: "Shoes" }], page: 1, page_size: 30, total: 1, next_cursor: null }));
+  expect(await queryProducts("test-only-token", "search", input)).toMatchObject({ nextCursor: null });
+});
+
 it("round-trips Poizon product and SKU IDs from short-link parse into detail", async () => {
   const product = { channel: "poizon", id: "dw-spu-1", title: "Shoes", variants: [{ sku_id: "dw-sku-2" }] };
   const fetcher = vi.fn(async (_url: string, _init: RequestInit) => Response.json({ product }));
