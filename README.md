@@ -31,13 +31,21 @@ HioBuy Store is a self-hosted, white-label platform for running a China-based cr
 
 Try the live deployment at **[Hiobuy Store Demo](https://store.demo.hiobuy.com/)**. When `DEMO_MODE=true` is enabled, signed-in users can explore the read-only Demo Admin at `/admin/demo` with sample data (no real financial charges or warehouse shipments are created).
 
-**Storefront** — Public shopping and forwarding storefront served by the Web Worker.
+**Home** — Storefront home with keyword/link/image search across Taobao, 1688, Weidian, and Dewu (POIZON), category shortcuts, featured products, and service overview.
 
-![Storefront](docs/images/public-website.png)
+![Storefront home](docs/images/home.webp)
 
-**Member Center** — Sidebar navigation for favorites, browsing history, purchase orders, warehouse packages, parcels, messages, wallet, and account settings.
+**Product Search** — Cross-platform search results with source tabs, sorting, price range, and filters, priced in the customer's currency.
 
-![Member Center](docs/images/customer-dashboard.png)
+![Product search](docs/images/product-search.webp)
+
+**Product Detail** — SSR product page with source store, CNY-to-customer-currency pricing, SKU selection, disclaimer, add to cart, and buy now.
+
+![Product detail](docs/images/product-detail.webp)
+
+**Purchase Orders** — Member Center order list with status tabs, search, per-item pricing, order totals, and the sidebar for favorites, warehouse, parcels, messages, wallet, and account.
+
+![Purchase orders](docs/images/purchase-order.webp)
 
 **Admin Console** — Operator overview with queues, gross profit, fulfillment progress, and the HioBuy wallet balance.
 

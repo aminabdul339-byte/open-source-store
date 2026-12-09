@@ -31,13 +31,21 @@ HioBuy Store 是一款可独立部署、支持品牌定制的开源跨境代购�
 
 在线体验地址：**[Hiobuy Store Demo](https://store.demo.hiobuy.com/)**。开启 `DEMO_MODE=true` 后，已登录用户可访问只读演示后台 `/admin/demo` 浏览示例数据（不会产生真实扣款或物流下单）。
 
-**官网商城** — 由 Web Worker 提供的对外购物与转运官网首页。
+**首页** — 商城首页，支持关键词 / 链接 / 以图搜索淘宝、1688、微店与得物（POIZON），并提供分类入口、精选商品与服务介绍。
 
-![官网商城](docs/images/public-website.png)
+![商城首页](docs/images/home.webp)
 
-**会员中心** — 集成收藏夹、浏览历史、采购单、仓库、包裹、消息、钱包与账户设置的一站式会员侧栏界面。
+**商品搜索** — 跨平台搜索结果，支持来源切换、排序、价格区间与筛选，并按客户币种展示价格。
 
-![会员中心](docs/images/customer-dashboard.png)
+![商品搜索](docs/images/product-search.webp)
+
+**商品详情** — SSR 商品页，展示来源店铺、人民币与客户币种价格、SKU 选择、免责声明、加入购物车与立即购买。
+
+![商品详情](docs/images/product-detail.webp)
+
+**代购订单** — 会员中心订单列表，包含状态标签、搜索、单品价格与订单合计，左侧为收藏、仓库、包裹、消息、钱包与账户等侧栏导航。
+
+![代购订单](docs/images/purchase-order.webp)
 
 **管理后台** — 运营总览，汇总待处理队列、毛利、履约进度和 HioBuy 钱包余额。
 
