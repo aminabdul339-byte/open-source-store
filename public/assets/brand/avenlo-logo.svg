@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="352" height="88" viewBox="0 0 352 88" fill="none" role="img" aria-labelledby="title">
+  <title id="title">AVENLO</title>
+  <rect width="352" height="88" rx="14" fill="#FFFFFF"/>
+  <path d="M24 62 46 20h7l22 42H64l-4.6-9.4H39.6L35 62H24Zm19.1-18.2h12.8L49.5 30.7l-6.4 13.1Z" fill="#171717"/>
+  <text x="87" y="60" fill="#171717" font-family="Arial, Helvetica, sans-serif" font-size="43" font-weight="600" letter-spacing="7">AVENLO</text>
+  <circle cx="321" cy="24" r="5" fill="#C69B62"/>
+</svg>
