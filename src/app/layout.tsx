@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Poppins, Noto_Sans_Arabic } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
-import { getLocale, getMessages, getTranslations } from "next-intl/server";
+import { getLocale, getMessages } from "next-intl/server";
 
 import { LocaleHydrator } from "@/components/locale-hydrator";
 import { LOCALE_HTML_LANG, parseLocale, localeDirection } from "@/lib/locale";
@@ -20,17 +20,14 @@ const arabic = Noto_Sans_Arabic({
   display: "swap",
 });
 
-export async function generateMetadata(): Promise<Metadata> {
-  const t = await getTranslations();
-
-  return {
-    title: {
-      default: "HIOBuy Store Demo | Open-Source Commerce Platform",
-      template: "%s · HIOBuy Store Demo | Open-Source Commerce Platform",
-    },
-    description: t("HIOBuy Store Demo"),
-  };
-}
+export const metadata: Metadata = {
+  title: {
+    default: "AVENLO | Global Shopping & Parcel Forwarding",
+    template: "%s · AVENLO",
+  },
+  description:
+    "Discover products from global marketplaces, shop with confidence, and bring your purchases together with AVENLO.",
+};
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const locale = parseLocale(await getLocale());
