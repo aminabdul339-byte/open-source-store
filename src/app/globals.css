@@ -116,25 +116,25 @@ html[dir="rtl"]
 }
 
 :root {
-  --background: #f7f7f7;
-  --foreground: #333333;
-  --card: #ffffff;
-  --card-foreground: #171717;
-  --popover: #ffffff;
-  --popover-foreground: #171717;
-  --primary: hsl(3 98% 41%);
+  --background: #09090f;
+  --foreground: #eeeaf7;
+  --card: #11111b;
+  --card-foreground: #eeeaf7;
+  --popover: #171522;
+  --popover-foreground: #eeeaf7;
+  --primary: #8b5cf6;
   --primary-foreground: #ffffff;
-  --secondary: #1677ff;
-  --secondary-foreground: #ffffff;
-  --muted: #f5f5f5;
-  --muted-foreground: #666666;
-  --accent: #f5f5f5;
-  --accent-foreground: #171717;
+  --secondary: #b69afb;
+  --secondary-foreground: #100d18;
+  --muted: #1b1928;
+  --muted-foreground: #aaa4bd;
+  --accent: #242137;
+  --accent-foreground: #eeeaf7;
   --destructive: #dc2626;
   --destructive-foreground: #ffffff;
-  --border: #e6e8eb;
-  --input: #e5e5e5;
-  --ring: #171717;
+  --border: #302b49;
+  --input: #302b49;
+  --ring: #a78bfa;
   --chart-1: #171717;
   --chart-2: #737373;
   --chart-3: #e5e5e5;
@@ -148,14 +148,14 @@ html[dir="rtl"]
   --site-content-width-tablet: 95%;
   --site-content-width-desktop: 95%;
   --site-content-max-width: 1400px;
-  --sidebar: #ffffff;
-  --sidebar-foreground: #737373;
-  --sidebar-primary: #171717;
-  --sidebar-primary-foreground: #fafafa;
-  --sidebar-accent: #f5f5f5;
-  --sidebar-accent-foreground: #171717;
-  --sidebar-border: #e5e5e5;
-  --sidebar-ring: #171717;
+  --sidebar: #11111b;
+  --sidebar-foreground: #d0cbe0;
+  --sidebar-primary: #8b5cf6;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #242137;
+  --sidebar-accent-foreground: #eeeaf7;
+  --sidebar-border: #302b49;
+  --sidebar-ring: #a78bfa;
 }
 
 @layer base {
@@ -203,10 +203,10 @@ html[dir="rtl"]
 }
 
 .home-search-hero {
-  background: linear-gradient(160deg, #fff8ee 0%, #ffebd2 100%);
+  background: radial-gradient(ellipse at 78% 16%, rgba(124, 58, 237, 0.22), transparent 42%), linear-gradient(115deg, #11101a 0%, #171326 55%, #0b0a12 100%);
 
   @variant lg {
-    background: linear-gradient(105deg, #fff8ef 0%, #fff0df 55%, #ffe4c8 100%);
+    background: radial-gradient(ellipse at 78% 16%, rgba(124, 58, 237, 0.22), transparent 42%), linear-gradient(115deg, #11101a 0%, #171326 55%, #0b0a12 100%);
   }
 }
 
@@ -245,4 +245,30 @@ html[dir="rtl"]
   margin-top: 1.25em !important;
   margin-bottom: 1.25em !important;
   line-height: 1.75 !important;
+}
+
+
+/* AVENLO storefront: HeroCon-inspired dark / violet visual system. */
+[data-header-sticky] {
+  background: #0b0a12;
+  color: #eeeaf7;
+}
+[data-header-sticky] > div {
+  border-color: #29263d !important;
+  background-color: #0b0a12 !important;
+  color: #eeeaf7 !important;
+}
+[data-header-sticky] a,
+[data-header-sticky] button {
+  color: inherit;
+}
+[data-header-sticky] a:hover,
+[data-header-sticky] button:hover {
+  color: #c4b5fd;
+}
+.home-search-hero {
+  border-bottom: 1px solid #29263d;
+}
+.home-search-hero input {
+  color: #fff;
 }
