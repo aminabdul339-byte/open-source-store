@@ -52,7 +52,7 @@ const heroPlatforms = [
   ["Dewu (POIZON)", "poizon"],
 ] as const;
 const productGrid =
-  "grid grid-cols-2 gap-x-3 gap-y-[18px] md:grid-cols-4 lg:grid-cols-5 lg:gap-x-[18px] lg:gap-y-6";
+  "grid grid-cols-2 gap-x-3 gap-y-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 lg:gap-5";
 const AnnouncementDETAIL_BASE_PATH = "/help-center/info";
 const AnnouncementINDEX_ANNOUNCEMENT_SEEN_UNIQUE_ID_KEY =
   "announcement-bar2-index-seen-unique-id";
@@ -393,7 +393,7 @@ export default function HomePageClient({
     <HorizontalScroll
       scrollAmount={200}
       contentClassName="min-w-max gap-2 px-1 pb-0.5"
-      arrowClassName="size-6 bg-white hover:bg-white [&_svg]:size-3.5 [&_svg]:text-[#333333]"
+      arrowClassName="size-6 border border-[#302B49] bg-[#171522] hover:bg-[#242137] [&_svg]:size-3.5 [&_svg]:text-[#E8E4F5]"
     >
       {categoriesFeed.categories.map((category) => {
         const active = categoriesFeed.currentCategory === category.id;
@@ -405,8 +405,8 @@ export default function HomePageClient({
             aria-pressed={active}
             className={`inline-flex h-[34px] shrink-0 items-center rounded-full border-[1.5px] px-3.5 text-[13px] transition-colors focus-visible:outline-2 lg:h-9 lg:px-4 ${
               active
-                ? "border-[#1D1D1F] bg-[#1D1D1F] font-bold text-white"
-                : "border-[#E5E5EA] bg-white font-medium text-[#4A4A50] hover:bg-[#F5F5F7]"
+                ? "border-[#8B5CF6] bg-[#8B5CF6] font-bold text-white"
+                : "border-[#343047] bg-[#171522] font-medium text-[#D8D4E8] hover:bg-[#242137]"
             }`}
           >
             {category.name}
@@ -416,10 +416,10 @@ export default function HomePageClient({
     </HorizontalScroll>
   );
   const heroContent = (
-    <section className="home-search-hero relative overflow-hidden text-[#1D1D1F]">
+    <section className="home-search-hero relative overflow-hidden text-white">
       <div className="site-container relative grid grid-cols-1 items-center gap-10 pt-[26px] pb-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.85fr)] lg:py-14">
         <div className="flex w-full min-w-0 flex-col gap-2.5 lg:gap-[18px]">
-          <span className="border-primary/18 inline-flex items-center gap-1.5 self-start rounded-full border bg-white/75 py-1 ps-1.25 pe-2.5 text-[11px] font-semibold lg:gap-2 lg:py-1.5 lg:ps-2 lg:pe-3.5 lg:text-[13px]">
+          <span className="border-primary/35 inline-flex items-center gap-1.5 self-start rounded-full border bg-[#171522]/90 py-1 ps-1.25 pe-2.5 text-[11px] font-semibold lg:gap-2 lg:py-1.5 lg:ps-2 lg:pe-3.5 lg:text-[13px]">
             <span className="bg-primary rounded-full px-1.5 py-px text-[10px] font-bold text-white lg:px-2 lg:py-0.5 lg:text-[11px]">
               {heroT("Agent")}
             </span>
@@ -435,11 +435,11 @@ export default function HomePageClient({
             <br />
             <span className="text-primary">{heroT("Start Here")}</span>
           </h1>
-          <p className="text-sm text-[#5B5B60] lg:text-[17px] lg:leading-[1.55]">
+          <p className="text-sm text-[#B8B5C9] lg:text-[17px] lg:leading-[1.55]">
             {heroT("Buy from China & worldwide delivery")}
           </p>
           <form
-            className="focus-within:ring-primary/35 mt-2 flex h-[52px] w-full items-center gap-1.5 rounded-full bg-white ps-4 pe-1.25 shadow-[0_14px_34px_rgba(150,40,10,0.14),0_0_0_1px_rgba(150,40,10,0.08)] focus-within:ring-2 lg:mt-1.5 lg:h-[60px] lg:max-w-[640px] lg:gap-2 lg:ps-6 lg:pe-1.5"
+            className="focus-within:ring-primary/35 mt-2 flex h-[52px] w-full items-center gap-1.5 rounded-full border border-[#37334F] bg-[#171522] ps-4 pe-1.25 shadow-[0_14px_34px_rgba(0,0,0,0.35),0_0_0_1px_rgba(139,92,246,0.12)] focus-within:ring-2 lg:mt-1.5 lg:h-[60px] lg:max-w-[640px] lg:gap-2 lg:ps-6 lg:pe-1.5"
             onSubmit={(event) => {
               event.preventDefault();
               heroHandleSearch(heroSearchKeyword);
@@ -453,11 +453,11 @@ export default function HomePageClient({
               onChange={heroHandleFileChange}
             />
             <SearchIcon
-              className="hidden size-5 shrink-0 text-[#9A9AA0] lg:block"
+              className="hidden size-5 shrink-0 text-[#8D89A3] lg:block"
               aria-hidden="true"
             />
             <Input
-              className="h-full min-w-0 flex-1 rounded-none border-0 bg-transparent p-0 text-sm text-[#1D1D1F] shadow-none placeholder:text-[#9A9AA0] focus-visible:border-transparent focus-visible:ring-0 focus-visible:ring-offset-0 lg:text-[15px]"
+              className="h-full min-w-0 flex-1 rounded-none border-0 bg-transparent p-0 text-sm text-white shadow-none placeholder:text-[#8D89A3] focus-visible:border-transparent focus-visible:ring-0 focus-visible:ring-offset-0 lg:text-[15px]"
               aria-label={heroT("Enter product name/link")}
               placeholder={heroT("Enter product name/link")}
               value={heroSearchKeyword}
@@ -467,7 +467,7 @@ export default function HomePageClient({
               type="button"
               variant="ghost"
               size="icon"
-              className="size-[42px] shrink-0 rounded-full bg-[#F5F5F7] text-[#4A4A50] hover:bg-[#EDEDEF] lg:size-11 [&_svg]:size-[18px] lg:[&_svg]:size-5"
+              className="size-[42px] shrink-0 rounded-full bg-[#242137] text-[#D8D4E8] hover:bg-[#302B49] lg:size-11 [&_svg]:size-[18px] lg:[&_svg]:size-5"
               aria-label={heroT("Upload image to search")}
               onClick={heroHandleImageUpload}
               disabled={heroImageUploading}
@@ -486,7 +486,7 @@ export default function HomePageClient({
               <span className="hidden lg:inline">{heroT("Search")}</span>
             </Button>
           </form>
-          <div className="mt-1 flex flex-wrap items-center gap-3 text-xs lg:gap-[18px] lg:text-[13px]">
+          <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-[#D8D4E8] lg:gap-[18px] lg:text-[13px]">
             <ul className="flex flex-wrap items-center gap-3 lg:gap-[18px]">
               {heroPlatforms.map(([platform, icon]) => (
                 <li
@@ -654,7 +654,7 @@ export default function HomePageClient({
   })();
   const categoriesContent = (() => {
     return (
-      <section className="min-w-0 rounded-[18px] bg-white px-3 pt-4 pb-5 lg:px-6 lg:pt-[22px] lg:pb-7">
+      <section className="min-w-0 rounded-[18px] border border-[#29263D] bg-[#11111B] px-3 pt-4 pb-5 text-white lg:px-6 lg:pt-[22px] lg:pb-7">
         {categoriesCategoryContent}
 
         <div className="mt-4 lg:mt-5">
@@ -665,8 +665,8 @@ export default function HomePageClient({
               {categoriesFeed.items.map((product) => {
                 const { imageUrl, title, id, price } = product;
                 const card = (
-                  <article className="flex min-w-0 flex-col gap-2 lg:gap-2.5">
-                    <div className="aspect-square overflow-hidden rounded-[14px] bg-[#F4F4F5]">
+                  <article className="flex min-w-0 flex-col gap-2 rounded-[14px] border border-[#29263D] bg-[#171522] p-2.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#7250B5] hover:shadow-[0_12px_30px_rgba(0,0,0,0.28)] lg:gap-2.5 lg:p-3">
+                    <div className="aspect-square overflow-hidden rounded-[10px] bg-[#242137]">
                       {imageUrl ? (
                         <img
                           src={imageUrl}
@@ -675,12 +675,12 @@ export default function HomePageClient({
                           referrerPolicy="no-referrer"
                         />
                       ) : (
-                        <div className="flex h-full items-center justify-center text-[10px] text-gray-400">
+                        <div className="flex h-full items-center justify-center text-[10px] text-[#8D89A3]">
                           {categoriesTranslateUi.raw("No image available")}
                         </div>
                       )}
                     </div>
-                    <h3 className="line-clamp-2 text-[12.5px] leading-[1.45] text-[#3A3A3F] lg:text-[13px]">
+                    <h3 className="line-clamp-2 text-[12.5px] leading-[1.45] text-[#E7E3F1] lg:text-[13px]">
                       {title}
                     </h3>
                     {price !== undefined && (
@@ -715,7 +715,7 @@ export default function HomePageClient({
               type="button"
               onClick={categoriesFeed.loadMore}
               disabled={categoriesFeed.loadingMore}
-              className="relative rounded-full border-[1.5px] border-[#1D1D1F] px-9 py-[11px] text-sm font-semibold text-[#1D1D1F] transition-colors hover:bg-[#F5F5F7] focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
+              className="relative rounded-full border-[1.5px] border-[#8B5CF6] px-9 py-[11px] text-sm font-semibold text-[#EDE9FE] transition-colors hover:bg-[#211B35] focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
             >
               {categoriesFeed.loadingMore ? (
                 <>
@@ -738,11 +738,11 @@ export default function HomePageClient({
     <>
       {heroContent}
       {announcementContent ? (
-        <section className="bg-announcement m-[0px] rounded-[0px] p-[0px]">
+        <section className="bg-[#11111B] m-[0px] rounded-[0px] p-[0px]">
           <div className="site-container">{announcementContent}</div>
         </section>
       ) : null}
-      <div className="site-container flex flex-col gap-3.5 pt-[30px] pb-8 lg:gap-5 lg:pt-12 lg:pb-12">
+      <div className="site-container flex flex-col gap-3.5 pt-[30px] pb-8 text-white lg:gap-5 lg:pt-12 lg:pb-12">
         <WhyChooseBar />
         {carouselContent}
         {(categoriesFeed.categoriesLoading ||
