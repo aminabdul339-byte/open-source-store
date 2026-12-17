@@ -52,18 +52,18 @@ export default async function Page() {
   return (
     <Suspense fallback={<RouteLoading />}>
       <>
-        <main className="min-w-0 flex-1 bg-[#F6F6F7]">
+        <main className="min-w-0 flex-1 bg-[#09090F]">
           <HomePageClient
             services={
-              <section className="grid min-w-0 gap-3 rounded-[16px] bg-white p-3.5 text-[#1D1D1F] lg:grid-cols-[380px_minmax(0,1fr)] lg:gap-5 lg:rounded-[20px] lg:p-6">
-                <div className="relative isolate flex flex-col gap-2 overflow-hidden rounded-[14px] bg-[linear-gradient(160deg,#FFF8EE_0%,#FFE8CC_100%)] px-4 py-[18px] lg:gap-3.5 lg:rounded-[18px] lg:px-[30px] lg:py-8">
-                  <span className="text-primary text-[11px] font-extrabold tracking-[0.12em] uppercase lg:text-xs">
+              <section className="grid min-w-0 gap-3 rounded-[16px] border border-[#29263D] bg-[#11111B] p-3.5 text-white lg:grid-cols-[380px_minmax(0,1fr)] lg:gap-5 lg:rounded-[20px] lg:p-6">
+                <div className="relative isolate flex flex-col gap-2 overflow-hidden rounded-[14px] border border-[#46346A] bg-[radial-gradient(circle_at_top_right,#32204F_0%,#171522_62%,#11111B_100%)] px-4 py-[18px] lg:gap-3.5 lg:rounded-[18px] lg:px-[30px] lg:py-8">
+                  <span className="text-[#B69AFB] text-[11px] font-extrabold tracking-[0.12em] uppercase lg:text-xs">
                     {t("Our Service")}
                   </span>
                   <h2 className="max-w-[270px] text-[21px] leading-[1.2] font-extrabold tracking-[-0.02em] lg:max-w-none lg:text-[30px] lg:leading-[1.15]">
                     {t("From purchase to your door, handled in one place")}
                   </h2>
-                  <p className="max-w-[280px] text-[12.5px] leading-[1.55] text-[#5B5B60] lg:max-w-none lg:text-[14.5px] lg:leading-[1.6]">
+                  <p className="max-w-[280px] text-[12.5px] leading-[1.55] text-[#B8B5C9] lg:max-w-none lg:text-[14.5px] lg:leading-[1.6]">
                     <span className="lg:hidden">
                       {t("We buy, check, store, pack and ship for you")}
                     </span>
@@ -82,7 +82,7 @@ export default async function Page() {
                     </LocalizedLink>
                     <LocalizedLink
                       href="/blog/service-fees"
-                      className="rounded-full bg-white px-3.5 py-[9px] text-[12.5px] font-bold ring-1 ring-black/8 hover:bg-[#F5F5F7] focus-visible:outline-2 focus-visible:outline-offset-2 lg:px-5 lg:py-[11px] lg:text-sm"
+                      className="rounded-full bg-[#242137] px-3.5 py-[9px] text-[12.5px] font-bold text-[#EDE9FE] ring-1 ring-[#39334F] hover:bg-[#302B49] focus-visible:outline-2 focus-visible:outline-offset-2 lg:px-5 lg:py-[11px] lg:text-sm"
                     >
                       {t("Service & Fees")}
                     </LocalizedLink>
@@ -101,11 +101,11 @@ export default async function Page() {
                     ) => (
                       <li
                         key={icon}
-                        className="relative flex flex-col gap-1 rounded-[14px] border border-[#F0F0F2] bg-white px-3 pt-3 pb-3.5 hover:border-[#F2D3B3] hover:shadow-[0_12px_28px_rgba(150,70,10,0.10)] motion-safe:transition-[transform,box-shadow,border-color] motion-safe:hover:-translate-y-[3px] lg:gap-2 lg:rounded-[18px] lg:px-5 lg:pt-5 lg:pb-[22px]"
+                        className="relative flex flex-col gap-1 rounded-[14px] border border-[#29263D] bg-[#171522] px-3 pt-3 pb-3.5 hover:border-[#7250B5] hover:shadow-[0_12px_28px_rgba(0,0,0,0.24)] motion-safe:transition-[transform,box-shadow,border-color] motion-safe:hover:-translate-y-[3px] lg:gap-2 lg:rounded-[18px] lg:px-5 lg:pt-5 lg:pb-[22px]"
                       >
                         <span
                           aria-hidden="true"
-                          className="absolute end-3 top-2.5 text-[11px] font-bold text-[#C7C7CC] lg:end-[18px] lg:top-4 lg:text-[13px]"
+                          className="absolute end-3 top-2.5 text-[11px] font-bold text-[#77718F] lg:end-[18px] lg:top-4 lg:text-[13px]"
                         >
                           {String(index + 1).padStart(2, "0")}
                         </span>
@@ -117,7 +117,7 @@ export default async function Page() {
                         <h3 className="text-[13.5px] leading-[1.3] font-bold lg:text-base">
                           {t(title)}
                         </h3>
-                        <p className="text-[11.5px] leading-normal text-[#6E6E73] lg:text-[13.5px] lg:leading-[1.6]">
+                        <p className="text-[11.5px] leading-normal text-[#B8B5C9] lg:text-[13.5px] lg:leading-[1.6]">
                           <span className="lg:hidden">
                             {t(mobileDescription)}
                           </span>
