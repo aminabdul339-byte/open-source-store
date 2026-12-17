@@ -86,7 +86,7 @@ export function SiteHeader() {
           variant="white"
         />
 
-        <div className="hidden w-full border-b border-[#EDEDEF] bg-white text-[#1D1D1F] lg:block">
+        <div className="hidden w-full border-b border-[#29263D] bg-[#0B0A12] text-[#EEEAF7] lg:block">
           <ResponsiveContentFrame className="flex min-h-[67px] items-center justify-between gap-2 px-3">
             <div className="flex min-w-0 items-center gap-3 xl:gap-7">
               <LocalizedLink className="shrink-0" href={props.logoLink || "/"}>
