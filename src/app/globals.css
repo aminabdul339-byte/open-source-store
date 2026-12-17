@@ -272,3 +272,15 @@ html[dir="rtl"]
 .home-search-hero input {
   color: #fff;
 }
+
+[data-header-sticky] .bg-white {
+  background-color: #11111b !important;
+  color: #eeeaf7 !important;
+}
+[data-header-sticky] input {
+  background-color: #171522 !important;
+  color: #fff !important;
+}
+[data-header-sticky] input::placeholder {
+  color: #8d89a3 !important;
+}
