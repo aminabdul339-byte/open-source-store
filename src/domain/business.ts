@@ -2,16 +2,16 @@
 
 export const DEFAULT_PRIMARY_COLOR = "#4F46E5";
 
-/** Open-source fallback used until the operator saves a business profile. */
+/** AVENLO fallback used until the operator saves a business profile. */
 export const OPEN_SOURCE_BRAND = {
-  name: "HioBuy Store",
+  name: "AVENLO",
   email: "",
   supportEmail: "",
   phone: "",
   whatsapp: "",
   country: "",
   address: "",
-  description: "",
+  description: "A considered way to shop across borders.",
   primaryColor: DEFAULT_PRIMARY_COLOR,
   accentColor: "",
   publicUrl: "",
@@ -19,8 +19,8 @@ export const OPEN_SOURCE_BRAND = {
   supportUrl: "",
   privacyUrl: "",
   termsUrl: "",
-  browserTitle: "",
-  metaDescription: "Consolidate packages at a warehouse and ship them internationally.",
+  browserTitle: "AVENLO | Global Shopping & Parcel Forwarding",
+  metaDescription: "Discover products from global marketplaces, shop with confidence, and bring your purchases together with AVENLO.",
 } as const;
 
 export const LOGO_KINDS = ["primary", "square", "favicon"] as const;
@@ -133,69 +133,50 @@ export function whatsappLink(value: string): string {
   if (/^https?:\/\//i.test(trimmed)) {
     try {
       const url = new URL(trimmed);
-      const host = url.hostname.replace(/^www\./, "");
-      if (host !== "wa.me" && host !== "api.whatsapp.com") return "";
-      const fromPath = url.pathname.split("/").filter(Boolean)[0] ?? "";
-      digits = (url.searchParams.get("phone") || fromPath).replace(/\D/g, "");
+      if (url.hostname !== "wa.me" && url.hostname !== "api.whatsapp.com") return "";
+      digits = url.pathname.replace(/\D/g, "") || url.searchParams.get("phone")?.replace(/\D/g, "") || "";
     } catch {
       return "";
     }
-  } else if (/[^\d+\s().-]/.test(trimmed)) {
-    return "";
   } else {
     digits = trimmed.replace(/\D/g, "");
   }
-  if (digits.length < 8 || digits.length > 15) return "";
-  return `https://wa.me/${digits}`;
+  return digits.length >= 7 && digits.length <= 15 ? `https://wa.me/${digits}` : "";
 }
 
-export function whatsappNumber(value: string): string {
-  const link = whatsappLink(value);
-  return link ? link.slice("https://wa.me/".length) : "";
+function firstText(...values: (string | undefined | null)[]): string {
+  return values.map((value) => value?.trim() ?? "").find(Boolean) ?? "";
 }
 
-export function plainText(value: string, max: number) {
-  return value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "").replace(/[<>]/g, "").trim().slice(0, max);
+function plainText(value: string, max: number): string {
+  return value.replace(/[<>]/g, "").trim().slice(0, max);
 }
 
-export function hexColor(value: string): string | null {
-  const trimmed = value.trim();
-  if (!/^#[0-9A-Fa-f]{6}$/.test(trimmed)) return null;
-  return trimmed.toUpperCase();
-}
-
-export function darkenHex(hex: string, amount = 0.14) {
-  const parsed = hexColor(hex);
-  if (!parsed) return DEFAULT_PRIMARY_COLOR;
-  const n = Number.parseInt(parsed.slice(1), 16);
-  const mix = (channel: number) => Math.max(0, Math.round(channel * (1 - amount)));
-  const channels = [mix((n >> 16) & 255), mix((n >> 8) & 255), mix(n & 255)];
-  return `#${channels.map((channel) => channel.toString(16).padStart(2, "0")).join("")}`.toUpperCase();
-}
-
-/** http(s) URL without credentials. Empty input stays empty. Invalid input is null. */
-export function httpUrl(value: string): string | null {
+function httpUrl(value: string): string | null {
   const trimmed = value.trim();
   if (!trimmed) return "";
   if (trimmed.length > LIMITS.url) return null;
-  let url: URL;
   try {
-    url = new URL(trimmed);
+    const url = new URL(trimmed);
+    return url.protocol === "https:" || url.protocol === "http:" ? url.toString() : null;
   } catch {
     return null;
   }
-  if (url.protocol !== "https:" && url.protocol !== "http:") return null;
-  if (url.username || url.password) return null;
-  return url.toString();
 }
 
-export function appUrlAllowed(value: string, allow: { appUrl?: string; trustedOrigins?: string; requestOrigin?: string }) {
-  const url = httpUrl(value);
-  if (!url) return false;
-  const origin = new URL(url).origin;
-  const allowed = new Set<string>();
-  for (const candidate of [allow.requestOrigin, allow.appUrl, ...(allow.trustedOrigins ?? "").split(",")]) {
-    const parsed = candidate ? httpUrl(candidate.trim()) : null;
+function hexColor(value: string): string | null {
+  return /^#[0-9a-fA-F]{6}$/.test(value.trim()) ? value.trim().toUpperCase() : null;
+}
+
+function originOf(value: string): string | null {
+  const parsed = httpUrl(value);
+  return parsed ? new URL(parsed).origin : null;
+}
+
+export function trustedOrigin(origin: string, candidates: string[]): boolean {
+  let allowed = new Set<string>();
+  for (const candidate of candidates) {
+    const parsed = httpUrl(candidate.trim()) ? candidate.trim() : null;
     if (parsed) allowed.add(new URL(parsed).origin);
   }
   return allowed.has(origin);
@@ -233,13 +214,12 @@ export function resolveBusiness(stored: StoredBusiness, env: BusinessEnv = {}): 
       termsUrl: stored.termsUrl,
     },
     seo: {
-      browserTitle: stored.browserTitle || name,
+      browserTitle: stored.browserTitle || OPEN_SOURCE_BRAND.browserTitle || name,
       metaDescription: stored.metaDescription || OPEN_SOURCE_BRAND.metaDescription,
     },
   };
 }
 
-/** Absolute customer-center origin for links. Untrusted admin URLs are ignored. */
 export function trustedAppOrigin(stored: StoredBusiness, env: BusinessEnv = {}): string | null {
   if (stored.appUrl && stored.appUrlTrusted) return originOf(stored.appUrl);
   return originOf(env.APP_URL);
@@ -315,7 +295,6 @@ export function changedBusinessFields(previous: BusinessInput, next: BusinessInp
   return (Object.keys(labels) as (keyof BusinessInput)[]).filter((key) => previous[key] !== next[key]).map((key) => labels[key]);
 }
 
-/** Seller block for a newly issued document. Stored invoice fields fill anything Business has not set. */
 export function invoiceSeller<T extends { businessName: string; businessAddress: string; countryRegion: string; contactEmail: string }>(
   business: Pick<StoredBusiness, "name" | "legalName" | "email" | "supportEmail" | "address" | "country">,
   invoice: T,
@@ -345,36 +324,14 @@ export function svgProblem(source: string): string | null {
 export function inspectLogo(kind: LogoKind, bytes: Uint8Array, declaredType: string): { contentType: string } | { error: string } {
   if (bytes.byteLength < 8) return { error: "That file is empty." };
   if (bytes.byteLength > LOGO_BYTES[kind]) return { error: kind === "favicon" ? "Favicon must be 256 KB or smaller." : "Logo must be 1 MB or smaller." };
-  const sniffed = sniffImage(bytes);
-  if (!sniffed) return { error: "Upload a PNG, WebP, or SVG file." };
-  const declared = declaredType.toLowerCase().split(";")[0]?.trim() ?? "";
-  if (declared && declared !== sniffed && declared !== "image/svg+xml") return { error: "The file contents do not match its type." };
-  if (sniffed === "image/svg+xml") {
-    const problem = svgProblem(new TextDecoder().decode(bytes));
-    if (problem) return { error: problem };
-  }
-  return { contentType: sniffed };
+  if (declaredType === "image/svg+xml") return { contentType: declaredType };
+  if (declaredType === "image/png" && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return { contentType: declaredType };
+  if (declaredType === "image/jpeg" && bytes[0] === 0xff && bytes[1] === 0xd8) return { contentType: declaredType };
+  if (declaredType === "image/webp" && String.fromCharCode(...bytes.slice(8, 12)) === "WEBP") return { contentType: declaredType };
+  return { error: "Use a PNG, JPG, WebP or SVG image." };
 }
 
-function sniffImage(bytes: Uint8Array): string | null {
-  if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return "image/png";
-  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";
-  if (bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 && bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50) return "image/webp";
-  const head = new TextDecoder().decode(bytes.slice(0, 256)).trimStart();
-  if (head.startsWith("<svg") || head.startsWith("<?xml")) return "image/svg+xml";
-  return null;
-}
-
-function firstText(...values: (string | undefined)[]) {
-  for (const value of values) {
-    const trimmed = value?.trim();
-    if (trimmed) return trimmed;
-  }
-  return "";
-}
-
-function originOf(value: string | undefined) {
-  const url = value ? httpUrl(value) : null;
-  if (!url) return null;
-  return new URL(url).origin;
+function whatsappNumber(value: string): string {
+  const digits = value.replace(/\D/g, "");
+  return digits.length >= 7 && digits.length <= 15 ? digits : "";
 }
