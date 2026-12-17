@@ -133,25 +133,19 @@ export default async function Page() {
             }
             promotions={[
               {
-                image:
-                  "https://api-dev.hiobuy.net/uploads/c321a72a-dcb3-446a-a327-0f307dcf96e3/1782187054611-i78ig9.png",
-                alt: t.raw("New user guide"),
-                link: "/help-center/article/beginners-guide-how-to-buy-products-from-china-with-our-website",
+                image: "/assets/images/avenlo/discover.svg",
+                alt: "Discover products across global marketplaces",
+                link: "/shop",
               },
               {
-                image:
-                  "https://api.hiobuy.net/uploads/be8da146-b57e-41f2-83d0-60b5b664010e/1782805496564-2yzfvb.png",
-                alt: t.raw("Jion"),
+                image: "/assets/images/avenlo/together.svg",
+                alt: "Bring all your purchases together",
+                link: "/forwarding",
               },
               {
-                image:
-                  "https://api-dev.hiobuy.net/uploads/c321a72a-dcb3-446a-a327-0f307dcf96e3/1782187116504-0j9732.png",
-                alt: t.raw("global"),
-              },
-              {
-                image: "/assets/images/home/freight-estimation.png",
-                alt: t.raw("Freight Estimation"),
-                link: "/freight-estimation",
+                image: "/assets/images/avenlo/track.svg",
+                alt: "Track orders from checkout to delivery",
+                link: "/member-center/purchase-orders",
               },
             ]}
           />
