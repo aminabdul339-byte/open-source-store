@@ -45,11 +45,7 @@ type MarketplaceHeaderProps = CommerceHeaderProps;
 const HEADER_SETTINGS: MarketplaceHeaderProps = {
   logoLink: "/",
   topAdsAutoPlayInterval: 5,
-  topAdsItems: [
-    { imageUrl: "/assets/images/top-ads/welcome-perks.webp" },
-    { imageUrl: "/assets/images/top-ads/shipping-specials-mint.webp" },
-    { imageUrl: "/assets/images/top-ads/limited-time-deals.webp" },
-  ],
+  topAdsItems: [],
   topNavItems: [
     { label: "Home", path: "/" },
     { label: "Forwarding", path: "/forwarding" },
