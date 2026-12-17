@@ -128,9 +128,9 @@ export function WhyChooseBar() {
   }, [paused]);
 
   return (
-    <section className="rounded-[18px] bg-[#1D1D1F] text-white">
+    <section className="rounded-[18px] border border-[#39304F] bg-[linear-gradient(110deg,#1C1730_0%,#11111B_68%,#171326_100%)] text-white shadow-[0_16px_40px_rgba(0,0,0,0.22)]">
       <div
-        className="relative flex min-h-16 items-center gap-2.5 ps-[86px] pe-2.5 lg:min-h-[76px] lg:gap-3 lg:ps-[124px] lg:pe-4 xl:gap-[18px]"
+        className="relative flex min-h-16 items-center gap-2.5 ps-4 pe-2.5 lg:min-h-[76px] lg:gap-3 lg:ps-6 lg:pe-4 xl:gap-[18px]"
         onPointerEnter={(event) => {
           if (event.pointerType !== "touch") setHovered(true);
         }}
@@ -144,18 +144,15 @@ export function WhyChooseBar() {
           }
         }}
       >
-        <img
-          src={whyAssetPath + "/mascot.png"}
-          alt={t("HioBuy mascot waving and carrying a parcel")}
-          width={118}
-          height={118}
-          className="pointer-events-none absolute start-0 bottom-0 size-[88px] lg:start-1 lg:size-[118px]"
-        />
+        <div aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center gap-1 rounded-xl border border-[#57427F] bg-[#8B5CF6]/10 lg:size-12">
+          <span className="h-5 w-1.5 -rotate-[32deg] rounded-full bg-[#B69AFB]" />
+          <span className="h-5 w-1.5 -rotate-[32deg] rounded-full bg-[#8B5CF6]" />
+        </div>
         <div className="min-w-0 flex-1 lg:flex-none">
           <h2 className="text-base leading-tight font-extrabold lg:max-w-44 lg:text-lg xl:max-w-none xl:text-[23px] xl:tracking-[-0.01em]">
-            {t("Why Choose HioBuy?")}
+            Why AVENLO?
           </h2>
-          <div className="mt-0.5 text-[11.5px] font-semibold text-[#FFC56B] lg:hidden">
+          <div className="mt-0.5 text-[11.5px] font-semibold text-[#C4B5FD] lg:hidden">
             <RotatingHighlights activeIndex={activeHighlightIndex} />
           </div>
         </div>
@@ -172,7 +169,7 @@ export function WhyChooseBar() {
             </li>
           ))}
         </ul>
-        <div className="ms-auto hidden min-w-0 items-center gap-2.5 rounded-full bg-white/10 py-1.5 ps-1.5 pe-3.5 text-[13px] leading-tight font-bold text-[#FFC56B] lg:flex">
+        <div className="ms-auto hidden min-w-0 items-center gap-2.5 rounded-full bg-white/10 py-1.5 ps-1.5 pe-3.5 text-[13px] leading-tight font-bold text-[#C4B5FD] lg:flex">
           <RotatingHighlights activeIndex={activeHighlightIndex} />
           <span
             aria-hidden="true"
@@ -194,7 +191,7 @@ export function WhyChooseBar() {
           type="button"
           aria-controls={detailsId}
           aria-expanded={expanded}
-          aria-label={t("Show why choose HioBuy details")}
+          aria-label="Show AVENLO details"
           onClick={() => setExpanded((open) => !open)}
           className="flex size-10 shrink-0 items-center justify-center rounded-full bg-white/10 transition-colors hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white lg:size-9"
         >
@@ -223,7 +220,7 @@ export function WhyChooseBar() {
                   alt=""
                   className="absolute end-2 top-2.5 size-9 lg:end-3.5 lg:top-3.5 lg:size-[52px]"
                 />
-                <span className="min-h-7 pe-8 text-xl leading-[1.1] font-extrabold tracking-[-0.02em] text-[#FFC56B] lg:pe-12 lg:text-[26px]">
+                <span className="min-h-7 pe-8 text-xl leading-[1.1] font-extrabold tracking-[-0.02em] text-[#C4B5FD] lg:pe-12 lg:text-[26px]">
                   {t(reason.stat)}
                 </span>
                 <h3 className="mt-0.5 pe-8 text-[13px] font-bold text-white lg:mt-1 lg:pe-12 lg:text-[15px]">
